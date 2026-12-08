@@ -1,8 +1,8 @@
-import { Compass, Lock, Search, Sparkles } from 'lucide-react';
+import { Compass, Search, Sparkles } from 'lucide-react';
 import { getWildMap, wildMaps, type WildMapId } from '@pokesim-evolution/data/wild-maps';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { chanceOfStars, canChooseMap, clampLevels, minWildLevel, residentsRange, newSpeciesWeight, shadowChance, shinyChance, availableMaps, allRegions, mixedRegion,
+import { chanceOfStars, clampLevels, minWildLevel, residentsRange, newSpeciesWeight, shadowChance, shinyChance, availableMaps, allRegions, mixedRegion,
   rulerSteps, type Standing, type WildBoard, type WildPopulation, type WildSettings } from '@/lib/wild';
 import { hordeCharmPrice, type HordeOdds } from '@/lib/horde';
 import { useExploreKeys } from '@/lib/controls';
@@ -76,7 +76,6 @@ export function WildSetup({ standing, population, dex, horde, shiny, shadow, tea
   const explore = useExploreKeys();
   const { badges, cap, step } = standing;
   const maps = availableMaps(mixedRegion, step, allRegions);
-  const mayChoose = canChooseMap(standing);
   const resumeMap = board ? getWildMap(board.map) : null;
   const dexShare = Math.round((dex.caught / dex.total) * 100);
 
@@ -124,22 +123,18 @@ export function WildSetup({ standing, population, dex, horde, shiny, shadow, tea
                 </button>
                 {wildMaps.map((entry) => {
                   const available = maps.includes(entry.id);
-                  const disabled = !mayChoose || !available;
                   return (
-                    <button key={entry.id} type="button" role="radio" aria-checked={settings.map === entry.id} disabled={disabled}
+                    <button key={entry.id} type="button" role="radio" aria-checked={settings.map === entry.id} disabled={!available}
                       className="wild-choice wild-map-choice" title={entry.description}
                       onClick={() => onChange({ ...settings, map: entry.id as WildMapId })}>
                       <span className="wild-map-thumb" aria-hidden="true" style={{ backgroundImage: `url("${mapThumbUrl(entry.id)}")` }} />
-                      <strong>{!mayChoose && <Lock aria-hidden="true" />}{entry.name}</strong>
+                      <strong>{entry.name}</strong>
                       <span className="flex gap-1">{entry.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
-                      {mayChoose && !available && <span>Sem Pokémon ainda</span>}
+                      {!available && <span>Sem Pokémon ainda</span>}
                     </button>
                   );
                 })}
               </div>
-              {!mayChoose && (
-                <p className="wild-note"><Lock aria-hidden="true" /> Escolher o bioma será liberado ao vencer o primeiro Campeão. Por enquanto ele é sempre sorteado.</p>
-              )}
 
               <Button className="wild-search-button" size="lg" onClick={onSearch}>
                 <Search aria-hidden="true" /> Procurar selvagens <kbd className="game-key">{shortcutLabel(gameActions.confirm.key)}</kbd>

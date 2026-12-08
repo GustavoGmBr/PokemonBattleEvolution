@@ -74,11 +74,10 @@ export function renewZone(state: GameState, random: Random = Math.random): GameS
   return adoptBoard(state, rollBoard(current.map, minLevel, maxLevel, current.chosenMap, standing, wildPopulation(state.progress), random));
 }
 
-/** Teleporte: leva a uma zona que o jogador já visitou (a atual fica guardada, como ao atravessar um portão). */
+/** Teleporte: leva a qualquer zona do mundo (a atual fica guardada, como ao atravessar um portão). */
 export function teleportTo(state: GameState, to: WildMapId, random: Random = Math.random): GameState | string {
   const current = state.wild;
   if (!current) return 'Nenhum mapa aberto.';
   if (current.map === to) return state;
-  if (!worldOf(state.progress).visited.includes(to)) return 'Você ainda não visitou esta zona.';
   return enterZone(state, to, random);
 }

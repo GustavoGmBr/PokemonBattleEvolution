@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Arena } from '@pokesim-evolution/engine';
+import { schemeOf } from '@/lib/battle-controls';
 import { duckRadio } from '@/lib/radio';
 import { updateSettings, useSettings } from '@/lib/settings';
 import { ArenaView, type ArenaScene, type BallOption } from '../arena-view';
@@ -16,13 +17,13 @@ type Props = {
   onStep: (arena: Arena, dt: number, events: Arena['events']) => void;
   /** botão de fugir (ou o aviso de que não dá) */
   leave: ReactNode;
-  help: string;
   /** o cartão do fim; enquanto não há, a luta corre */
   result: { heading: string; body: ReactNode; extra?: ReactNode; busy?: boolean; onContinue: () => void } | null;
 };
 
-export function BattleShell({ title, setup, balls, onStep, leave, help, result }: Props) {
-  const auto = useSettings().autoBattle;
+export function BattleShell({ title, setup, balls, onStep, leave, result }: Props) {
+  const { autoBattle: auto, controls } = useSettings();
+  const scheme = schemeOf(controls);
   const done = useRef(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -56,13 +57,15 @@ export function BattleShell({ title, setup, balls, onStep, leave, help, result }
           <input type="checkbox" checked={auto} onChange={(event) => { updateSettings({ autoBattle: event.target.checked }); event.target.blur(); }} />
           Auto battle (T)
         </label>
+        <details className="rt-help">
+          <summary>Controles</summary>
+          <p><b>{scheme.label}:</b> {scheme.help}{balls.length > 0 && ` ${scheme.ballLabel} lança a bola no desmaiado.`}</p>
+        </details>
         {leave}
       </header>
       <div className="rt-battle-body">
         <ArenaView setup={setup} auto={auto} onToggleAuto={() => updateSettings({ autoBattle: !auto })} balls={balls} onStep={onStep}
-          paused={!!result} captureKeys endHint={null}>
-          <p>{help}</p>
-        </ArenaView>
+          paused={!!result} captureKeys endHint={null} />
       </div>
       {result && (
         <div className="rt-result">

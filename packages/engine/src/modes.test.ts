@@ -141,6 +141,15 @@ test('o chefe muda de fase com o HP e solta padrões', () => {
   assert.ok(arena.strikes.length > 0);
 });
 
+test('com um ponto pedido, a esquiva vai para ele e não para onde se anda', () => {
+  const arena = game();
+  const { x, y } = arena.player;
+  stepArena(arena, { ...idle, dx: -1, dodge: true, dodgeTo: [0, -2] }, STEP);
+  run(arena, DODGE_TIME - STEP);
+  assert.ok(y - arena.player.y > 1);
+  assert.ok(Math.abs(arena.player.x - x) < 0.2);
+});
+
 test('a esquiva anda rápido na direção das teclas e só volta depois de 5 s', () => {
   const arena = game();
   const x = arena.player.x;

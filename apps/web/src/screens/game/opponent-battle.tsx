@@ -84,7 +84,6 @@ export default function OpponentBattle({ save, game, opponent, onFinish }: Props
   return (
     <BattleShell title={title} setup={setup} balls={noBalls} onStep={step}
       leave={<button type="button" disabled title="Não dá para fugir de uma batalha de treinador ou de chefe.">Sem fuga</button>}
-      help="WASD ou setas andam; os golpes vão na direção do mouse; 1 a 4 atacam. Shift esquiva. Q e E (ou 5 a 0) trocam de Pokémon. V transforma."
       result={result ? {
         heading: won ? 'Você venceu!' : 'Você perdeu...',
         busy: shaking,

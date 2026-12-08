@@ -560,7 +560,7 @@ export default function WildScreen({ save, game, change }: Props) {
     if (!failure) { arrival.current = null; announced.current = new Set(); setAlerts([]); }
   }
 
-  /** Teleporte para uma zona já visitada: o jogador aparece no ponto de partida dela. */
+  /** Teleporte para outra zona: o jogador aparece no ponto de partida dela. */
   function teleport(to: Parameters<typeof teleportTo>[1]) {
     let error: string | null = null;
     const failure = change((state) => {

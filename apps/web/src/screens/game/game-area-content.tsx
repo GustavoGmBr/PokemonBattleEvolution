@@ -8,7 +8,8 @@ import cover from '@/assets/kanto-cover.webp';
 import { PokemonDialog } from './pokemon-dialog';
 import { TeamList } from './pokemon-ui';
 import { TrainerCard, Wallet } from './trainer-card';
-import { battleKeyActions, useBattleKeys } from '@/lib/battle-keys';
+import { schemeOf } from '@/lib/battle-controls';
+import { useSettings } from '@/lib/settings';
 import { useControlsVersion, useExploreKeys } from '@/lib/controls';
 import { OptionsScreen } from './options-screen';
 import { areaGroups, gameActions, gameAreas, getArea, overviewId, shortcutLabel, type GameAreaId } from './game-navigation';
@@ -106,7 +107,7 @@ function Overview({ save, game, change, navigate }: Pick<Props, 'save' | 'game' 
 }
 
 function ShortcutList() {
-  const battleKeys = useBattleKeys();
+  const scheme = schemeOf(useSettings().controls);
   useControlsVersion();
   const explore = useExploreKeys();
   // Todo atalho é Ctrl (⌘ no Mac) + tecla; as teclas de jogar e de navegar não levam Ctrl.
@@ -141,13 +142,10 @@ function ShortcutList() {
             <div key={label}><dt>{label}</dt><dd><kbd className="game-key">{shortcut}</kbd></dd></div>
           ))}
         </dl>
-        <h2 className="game-section-title mt-4">Batalha</h2>
+        <h2 className="game-section-title mt-4">Batalha: {scheme.label}</h2>
         <dl className="game-shortcut-list">
-          {battleKeyActions.map((action) => (
-            <div key={action.id}><dt>{action.label}</dt><dd><kbd className="game-key">{battleKeys[action.id]}</kbd></dd></div>
-          ))}
-          <div><dt>Voltar no menu da batalha</dt><dd><kbd className="game-key">Esc / Backspace</kbd></dd></div>
-          <div><dt>Mudar as teclas</dt><dd>ficha do Pokémon → Golpes</dd></div>
+          {scheme.rows.map(([label, key]) => <div key={label}><dt>{label}</dt><dd><kbd className="game-key">{key}</kbd></dd></div>)}
+          <div><dt>Mudar o controle</dt><dd>Opções → Controles</dd></div>
         </dl>
         <h2 className="game-section-title mt-4">Selvagens e PC</h2>
         <dl className="game-shortcut-list">

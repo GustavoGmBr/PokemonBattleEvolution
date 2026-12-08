@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Maximize, Minimize, Music, RotateCcw, SkipForward, Swords, Video, Volume2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
-import { battleKeyActions, resetBattleKeys, setBattleKey, useBattleKeys, type BattleKeyAction } from '@/lib/battle-keys';
+import { controlSchemes, schemeOf } from '@/lib/battle-controls';
 import {
   exploreActions, resetExploreKeys, resetShortcutKeys, setExploreKey, setShortcutKey, useControlsVersion, useExploreKeys, type ExploreAction,
 } from '@/lib/controls';
@@ -83,10 +83,36 @@ function KeyRow({ label, scope, shown, binding, onBind, onKey }: {
   );
 }
 
+/** Os três esquemas de controle da batalha, com as teclas do que está escolhido. */
+function BattleControls() {
+  const { controls, aimAssist } = useSettings();
+  const scheme = schemeOf(controls);
+  return (
+    <Section id="controls-battle" title="Batalha" description="Escolha como comandar o Pokémon. Vale já na próxima batalha.">
+      <div role="radiogroup" aria-label="Esquema de controle" className="grid gap-2">
+        {controlSchemes.map((one, i) => (
+          <Button key={one.id} type="button" role="radio" aria-checked={one.id === scheme.id} variant={one.id === scheme.id ? 'default' : 'outline'}
+            className="h-auto justify-start py-2 text-left whitespace-normal" onClick={() => updateSettings({ controls: one.id })}>
+            <span><strong className="block">{i + 1}. {one.label}</strong><span className="block text-xs font-normal opacity-80">{one.description}</span></span>
+          </Button>
+        ))}
+      </div>
+      {scheme.assist && (
+        <div className="flex items-center justify-between gap-3">
+          <label htmlFor="options-aim-assist" className="text-sm"><strong className="block">Mira assistida</strong>Com o ponteiro perto de um inimigo, o golpe vai nele.</label>
+          <Switch id="options-aim-assist" checked={aimAssist} onCheckedChange={(aimAssist) => updateSettings({ aimAssist })} />
+        </div>
+      )}
+      <dl className="game-shortcut-list">
+        {scheme.rows.map(([label, key]) => <div key={label}><dt>{label}</dt><dd><kbd className="game-key">{key}</kbd></dd></div>)}
+      </dl>
+    </Section>
+  );
+}
+
 function Controls() {
   useControlsVersion();
   const explore = useExploreKeys();
-  const battle = useBattleKeys();
   const [binding, setBinding] = useState<string | null>(null);
   const [message, setMessage] = useState('');
 
@@ -118,16 +144,7 @@ function Controls() {
         </Button>
       </Section>
 
-      <Section id="controls-battle" title="Batalha" description="Um atalho por golpe e um por menu.">
-        {battleKeyActions.map((action) => (
-          <KeyRow key={action.id} scope="Batalha:" label={action.label} shown={battle[action.id]} binding={binding === `battle:${action.id}`}
-            onBind={() => { setBinding(`battle:${action.id}`); setMessage(''); }}
-            onKey={finish((key) => setBattleKey(action.id as BattleKeyAction, key))} />
-        ))}
-        <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={() => { resetBattleKeys(); setMessage(''); }}>
-          <RotateCcw /> Restaurar padrão
-        </Button>
-      </Section>
+      <BattleControls />
 
       <Section id="controls-menu" wide title="Atalhos do menu (Ctrl/⌘ + tecla)" description="Se a tecla já tiver dono, as duas ações trocam de tecla.">
         <div className="grid gap-2 md:grid-cols-2 md:gap-x-8 xl:grid-cols-3">

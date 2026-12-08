@@ -68,9 +68,10 @@ test('ao chegar por um portão o jogador reaparece em chão firme diante do port
   }
 });
 
-test('o teleporte só leva a zonas já visitadas e guarda a zona atual', () => {
+test('o teleporte leva a qualquer zona e guarda a zona atual', () => {
   const start = opened('campina');
-  assert.equal(teleportTo(start, 'litoral'), 'Você ainda não visitou esta zona.');
+  // Nunca visitada: o teleporte leva do mesmo jeito.
+  assert.equal((teleportTo(start, 'litoral') as typeof start).wild?.map, 'litoral');
   const away = enterZone(start, 'floresta');
   assert.ok(typeof away !== 'string');
   const jumped = teleportTo(away, 'campina');

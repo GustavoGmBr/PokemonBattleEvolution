@@ -138,7 +138,9 @@ export type Arena = {
 /** `dx`/`dy` entre -1 e 1; `slot` é o golpe pedido neste passo (0 a 3); `swap` é a posição na equipe; `ball` é a bola lançada. */
 export type Input = { dx: number; dy: number; slot: number | null; swap?: number | null; ball?: string | null; dodge?: boolean; item?: ItemId | ItemShortcut | null;
   /** transformar (Mega, Primal, G-Max) */
-  form?: string | null };
+  form?: string | null;
+  /** direção da esquiva, quando ela não segue o andar (dash para o ponteiro) */
+  dodgeTo?: readonly [number, number] | null };
 
 export type FighterSetup = Attacker & {
   radius: number; baseSpeed: number;
@@ -260,8 +262,10 @@ function walk(arena: Arena, input: Input, dt: number, pace = 1) {
   if (!length) return;
   // Na diagonal mantém a direção atual se ela ainda faz parte do movimento.
   const [fx, fy] = forward[player.facing];
-  if (!((fx && Math.sign(input.dx) === fx) || (fy && Math.sign(input.dy) === fy))) {
-    player.facing = input.dx < 0 ? 1 : input.dx > 0 ? 2 : input.dy < 0 ? 3 : 0;
+  // Andando pelo mouse a direção é livre: só vale como "parte do movimento" o lado que pesa de verdade.
+  const major = Math.max(Math.abs(input.dx), Math.abs(input.dy)) * 0.7;
+  if (!((fx && Math.sign(input.dx) === fx && Math.abs(input.dx) >= major) || (fy && Math.sign(input.dy) === fy && Math.abs(input.dy) >= major))) {
+    player.facing = Math.abs(input.dx) >= Math.abs(input.dy) ? (input.dx < 0 ? 1 : 2) : input.dy < 0 ? 3 : 0;
   }
   const factor = walkFactor(player) * pace;
   if (!factor) { player.moving = false; return; }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, Coins, Keyboard, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Coins, Plus, Trash2 } from 'lucide-react';
 import { battleMoves, type Move } from '@pokesim-evolution/data/battle-data';
 import { loadTmMoves } from '@pokesim-evolution/data/battle-tms';
 import { Button } from '@/components/ui/button';
 import { onCollection, type ChangeGame, type GameState } from '@/lib/game-state';
 import type { OwnedPokemon } from '@/lib/pokemon-collection';
-import { battleKeyActions, resetBattleKeys, setBattleKey, useBattleKeys, type BattleKeyAction } from '@/lib/battle-keys';
+import { schemeOf } from '@/lib/battle-controls';
+import { useSettings } from '@/lib/settings';
 import {
   buyTm, currentMoves, forgetMove, learnableMoves, maxMoves, reorderMoves, resolvePending, teachMove, type Learnable,
 } from '@/lib/battle/moveset';
@@ -27,14 +28,13 @@ function Stats({ move }: { move: Move }) {
 
 type Panel = null | 'learn' | { place: string; price?: number } | { pending: string };
 
-/** Golpes do Pokémon: vagas e ordem, aprender por nível ou TM (comprada por Pokémon), golpes à espera de vaga e atalhos da batalha. */
+/** Golpes do Pokémon: vagas e ordem, aprender por nível ou TM (comprada por Pokémon), golpes à espera de vaga e o atalho de cada um na batalha. */
 export function MovesSection({ pokemon, state, change }: { pokemon: OwnedPokemon; state: GameState; change: ChangeGame }) {
-  const keys = useBattleKeys();
+  const keys = schemeOf(useSettings().controls).moveLabels;
   const [tmNames, setTmNames] = useState<string[] | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
   const [tab, setTab] = useState<'level' | 'machine'>('level');
   const [message, setMessage] = useState('');
-  const [binding, setBinding] = useState<BattleKeyAction | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -43,21 +43,6 @@ export function MovesSection({ pokemon, state, change }: { pokemon: OwnedPokemon
     return () => { active = false; };
   }, [pokemon.species]);
 
-  // Ouve a próxima tecla para trocar um atalho; Esc cancela.
-  useEffect(() => {
-    if (!binding) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Shift' || event.key === 'Control' || event.key === 'Alt' || event.key === 'Meta') return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (event.key === 'Escape') { setBinding(null); return; }
-      const problem = setBattleKey(binding, event.key);
-      setMessage(problem ?? '');
-      if (!problem) setBinding(null);
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [binding]);
 
   const known = currentMoves(pokemon);
   const pending = (pokemon.pendingMoves ?? []).filter((name) => battleMoves.has(name) && !known.includes(name));
@@ -110,7 +95,6 @@ export function MovesSection({ pokemon, state, change }: { pokemon: OwnedPokemon
         {Array.from({ length: maxMoves }, (_, index) => {
           const name = known[index];
           const move = name ? battleMoves.get(name) : undefined;
-          const action = battleKeyActions[index]!;
           if (!move) {
             return (
               <li key={`free-${index}`} className="mv-row mv-row-empty">
@@ -127,7 +111,7 @@ export function MovesSection({ pokemon, state, change }: { pokemon: OwnedPokemon
                 <Stats move={move} />
               </span>
               <TypeBadge type={move.type} />
-              <kbd className="game-key" title="Atalho na batalha">{keys[action.id]}</kbd>
+              <kbd className="game-key" title="Atalho na batalha">{keys[index]}</kbd>
               <span className="mv-actions">
                 <Button variant="outline" size="icon-sm" disabled={index === 0} aria-label={`Subir ${move.displayName}`}
                   onClick={() => run((collection) => reorderMoves(collection, pokemon.uid, index, index - 1))}><ArrowUp /></Button>
@@ -196,25 +180,7 @@ export function MovesSection({ pokemon, state, change }: { pokemon: OwnedPokemon
       )}
       {placing && slotPicker((slot) => teach(placing, slot), `Onde guardar ${battleMoves.get(placing)?.displayName ?? placing}?`)}
 
-      <details className="mv-keys">
-        <summary><Keyboard aria-hidden="true" /> Atalhos de batalha</summary>
-        <p className="text-xs text-muted-foreground">Os golpes seguem a ordem das vagas acima. Escolha “Alterar” e aperte a nova tecla; se ela já tiver dono, as duas trocam.</p>
-        <dl className="mv-key-list">
-          {battleKeyActions.map((action) => (
-            <div key={action.id}>
-              <dt>{action.label}</dt>
-              <dd>
-                <kbd className="game-key">{binding === action.id ? '…' : keys[action.id]}</kbd>
-                <Button size="xs" variant="outline" aria-pressed={binding === action.id}
-                  onClick={() => { setMessage(''); setBinding(binding === action.id ? null : action.id); }}>
-                  {binding === action.id ? 'Aperte uma tecla (Esc cancela)' : 'Alterar'}
-                </Button>
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <Button size="xs" variant="ghost" onClick={() => { setBinding(null); resetBattleKeys(); setMessage(''); }}><RotateCcw /> Restaurar padrão</Button>
-      </details>
+      <p className="text-xs text-muted-foreground">Os golpes seguem a ordem das vagas acima. O controle da batalha se escolhe em Opções → Controles.</p>
 
       {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
     </section>

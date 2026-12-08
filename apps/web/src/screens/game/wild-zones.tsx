@@ -14,7 +14,7 @@ type Props = {
   /** Pokémon especiais soltos na zona atual (renovar faz eles sumirem). */ specials: number;
 };
 
-/** Menu de zonas: o desenho 3 × 3 do mundo, com teleporte para as zonas já visitadas e a renovação da zona atual. */
+/** Menu de zonas: o desenho 3 × 3 do mundo, com teleporte para qualquer zona e a renovação da zona atual. */
 export function WildZonesDialog({ game, open, onOpenChange, onTeleport, onRenew, specials }: Props) {
   const world = worldOf(game.progress);
   const current = game.wild;
@@ -27,24 +27,19 @@ export function WildZonesDialog({ game, open, onOpenChange, onTeleport, onRenew,
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Zonas</DialogTitle>
-          <DialogDescription>Teleporte para uma zona que você já visitou. As outras se abrem andando até o portão.</DialogDescription>
+          <DialogDescription>Teleporte para qualquer zona do mundo, ou ande até os portões.</DialogDescription>
         </DialogHeader>
         <div className="wild-zones">
           {worldLayout.flat().map((map) => {
             const info = getWildMap(map);
-            const visited = world.visited.includes(map) || current?.map === map;
             const here = current?.map === map;
             return (
-              <button key={map} type="button" className="wild-zone" data-here={here} disabled={!visited || here} onClick={() => onTeleport(map)}
-                aria-label={here ? `${info.name}, zona atual` : visited ? `Ir para ${info.name}` : `${info.name}, ainda não visitada`}>
-                <span className="wild-zone-art" style={visited ? { backgroundImage: `url("${zoneThumbUrl(map)}")` } : undefined} aria-hidden="true" />
-                <strong>{visited ? info.name : '???'}</strong>
-                {visited ? (
-                  <>
-                    <span className="flex gap-1">{info.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
-                    <small>{here ? 'Você está aqui' : boardOf(map) ? `${fresh(map)} moradores novos` : 'Zona nova'}</small>
-                  </>
-                ) : <small>Ainda não visitada</small>}
+              <button key={map} type="button" className="wild-zone" data-here={here} disabled={here} onClick={() => onTeleport(map)}
+                aria-label={here ? `${info.name}, zona atual` : `Ir para ${info.name}`}>
+                <span className="wild-zone-art" style={{ backgroundImage: `url("${zoneThumbUrl(map)}")` }} aria-hidden="true" />
+                <strong>{info.name}</strong>
+                <span className="flex gap-1">{info.types.map((type) => <TypeBadge key={type} type={type} />)}</span>
+                <small>{here ? 'Você está aqui' : boardOf(map) ? `${fresh(map)} moradores novos` : 'Zona nova'}</small>
               </button>
             );
           })}

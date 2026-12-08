@@ -95,7 +95,6 @@ export default function RealtimeBattle({ save, game, encounter, map, spot, onFin
       leave={<button type="button" disabled={!!result || (standing && cooling > 0)} onClick={(event) => { event.currentTarget.blur(); if (standing) flee(); else end(); }}>
         {!standing ? 'Ir embora' : cooling > 0 ? `Fugir (${cooling} s)` : 'Fugir'}
       </button>}
-      help="WASD ou setas andam; os golpes vão na direção do mouse; 1 a 4 atacam. Shift esquiva. Q e E (ou 5 a 0) trocam de Pokémon. V transforma. F lança a bola no desmaiado."
       result={result && outcome ? {
         heading,
         onContinue: () => onFinish((state) => result.settle(state).state),

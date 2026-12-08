@@ -10,9 +10,11 @@ export const DODGE_DISTANCE = 3.5;
 
 export type Dodge = { left: number; dx: number; dy: number; speed: number };
 
-/** Para onde o jogador está andando; parado, para longe do inimigo em foco. */
+/** Para o ponto pedido (`dodgeTo`) ou para onde o jogador está andando; parado, para longe do inimigo em foco. */
 function direction(arena: Arena, input: Input): readonly [number, number] {
   const { player, target } = arena;
+  const asked = input.dodgeTo ? Math.hypot(...input.dodgeTo) : 0;
+  if (asked) return [input.dodgeTo![0] / asked, input.dodgeTo![1] / asked];
   const length = Math.hypot(input.dx, input.dy);
   if (length) return [input.dx / length, input.dy / length];
   const gap = Math.hypot(player.x - target.x, player.y - target.y);

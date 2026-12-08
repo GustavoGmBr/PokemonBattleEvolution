@@ -12,6 +12,8 @@ import { createArenaFx, drawRange, LIFT } from '@/lib/arena-fx';
 import { BLAST_TIME, drawBall, drawBlasts, drawBoard, drawDowned, drawStrikes, hidden, type Blast } from '@/lib/arena-draw';
 import { drawTransform, INTRO_TIME } from '@/lib/arena-intro';
 import { palettes } from '@/lib/battle-fx/glyphs';
+import { assistTarget, schemeOf, walkToward } from '@/lib/battle-controls';
+import { useSettings } from '@/lib/settings';
 import '@/styles/realtime-arena.css';
 
 export type FoeLook = { scale: number; shiny?: boolean; shadow?: boolean };
@@ -48,14 +50,8 @@ type Props = {
   children?: ReactNode;
 };
 
-const moveKeys: Record<string, number> = { '1': 0, '2': 1, '3': 2, '4': 3, j: 0, k: 1, l: 2, i: 3 };
-const directions: Record<string, readonly [number, number]> = {
-  w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0],
-};
 /** A tecla apertada; os números saem pela posição, para o Shift não os virar em símbolos. */
 const keyOf = (event: KeyboardEvent) => (event.code.startsWith('Digit') ? event.code.slice(5) : event.key.toLowerCase());
-/** Teclas de cada posição da equipe. */
-const teamKeys = ['5', '6', '7', '8', '9', '0'];
 
 /** Cores no chão das armadilhas e do céu de cada clima e terreno. */
 const hazardColors: Record<HazardKind, string> = { spikes: '#6b5b4b', 'toxic-spikes': '#7e3fa0', 'stealth-rock': '#8d7a3d', 'sticky-web': '#e5e7eb' };
@@ -129,6 +125,12 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
   // A bola escolhida; se acabou, passa para a primeira que ainda há.
   const available = balls.filter((one) => one.count !== 0);
   const ball = available.find((one) => one.id === chosen)?.id ?? available[0]?.id ?? null;
+  const settings = useSettings();
+  const scheme = schemeOf(settings.controls);
+  const schemeRef = useRef(scheme);
+  schemeRef.current = scheme;
+  const assistRef = useRef(false);
+  assistRef.current = scheme.assist && settings.aimAssist;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
@@ -192,6 +194,12 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     let ghosts: { x: number; y: number; age: number }[] = [];
     const caughtNow = new Set<Foe>();
     const held = new Set<string>();
+    /** ponto clicado para onde andar (esquema MOBA), se o botão segue apertado e há quanto tempo não sai do lugar */
+    let goal: { x: number; y: number } | null = null;
+    let following = false;
+    let stuck = 0;
+    /** inimigo em que a mira assistida grudou */
+    let locked: Fighter | null = null;
     let floaters: Floater[] = [];
     const kicks = new Map<Fighter, Kick>();
     /** posições do passo anterior, para desenhar entre um passo e outro */
@@ -226,14 +234,19 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       // Dentro do jogo as teclas são da luta: não acionam os atalhos das telas.
       if (captureKeys) { event.stopImmediatePropagation(); if (key !== 'tab') event.preventDefault(); }
       if (introTime < INTRO_TIME && (key === 'enter' || key === ' ' || key === 'escape')) { introTime = INTRO_TIME; return; }
-      if (key === 'shift') { if (!event.repeat) queuedDodge.current = true; return; }
+      const use = schemeRef.current;
+      // Os golpes vêm primeiro: no MOBA o R é um golpe, não o recomeço da arena de teste.
+      if (key in use.moveKeys) { event.preventDefault(); if (!event.repeat) aiming.current = use.moveKeys[key]!; return; }
+      if (use.dodgeKeys.includes(key)) { event.preventDefault(); if (!event.repeat) queuedDodge.current = true; return; }
+      if (key === use.ballKey) { event.preventDefault(); if (!event.repeat) throwRef.current(); return; }
+      if (key === use.stopKey) { goal = null; following = false; return; }
       if (key === 'r') { restartRef.current?.(); return; }
       if (key === 'escape') { aiming.current = null; return; }
-      const position = teamKeys.indexOf(key);
+      const position = use.teamKeys.indexOf(key);
       if (position >= 0) { queuedSwap.current = position; return; }
-      if (key === 'q' || key === 'e') {
+      if (key in use.cycleKeys) {
         // Próximo (ou anterior) que ainda está de pé.
-        const step = key === 'e' ? 1 : arena.team.length - 1;
+        const step = use.cycleKeys[key]! > 0 ? 1 : arena.team.length - 1;
         for (let i = 1; i < arena.team.length; i += 1) {
           const next = (arena.current + step * i) % arena.team.length;
           if (arena.team[next]!.body.hp > 0) { queuedSwap.current = next; break; }
@@ -244,19 +257,18 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       if (key === 'z' || key === 'x') { if (!event.repeat) queuedItem.current = key === 'z' ? 'auto-potion' : 'auto-cure'; return; }
       if (key === 'c') { if (!event.repeat) queuedItem.current = 'revive'; return; }
       if (key === 't') { if (!event.repeat) autoToggleRef.current(); return; }
-      if (key === 'f') { if (!event.repeat) throwRef.current(); return; }
       if (key === 'g') { nextBallRef.current(); return; }
-      if (!(key in directions) && !(key in moveKeys)) return;
+      if (!(key in use.directions)) return;
       event.preventDefault();
-      if (key in directions) held.add(key);
-      else if (!event.repeat) aiming.current = moveKeys[key]!;
+      held.add(key);
     }
     function onKeyUp(event: KeyboardEvent) {
       const key = keyOf(event);
+      const use = schemeRef.current;
       held.delete(key);
-      if (key in moveKeys && aiming.current === moveKeys[key]) release.current(moveKeys[key]!);
+      if (key in use.moveKeys && aiming.current === use.moveKeys[key]) release.current(use.moveKeys[key]!);
     }
-    const onBlur = () => { held.clear(); aiming.current = null; };
+    const onBlur = () => { held.clear(); aiming.current = null; following = false; };
     // O golpe é desenhado acima dos pés: descontar isso faz ele passar por onde o ponteiro está.
     function onMouseMove(event: PointerEvent) {
       const box = canvas.getBoundingClientRect();
@@ -264,10 +276,38 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         ((event.clientX - box.left) / box.width) * ARENA.width,
         ((event.clientY - box.top) / box.height) * ARENA.height + LIFT,
       ];
+      if (following) goal = ground();
+    }
+    /** O ponto do chão sob o ponteiro (a mira fica acima dos pés). */
+    const ground = () => (mouse.current ? { x: mouse.current[0], y: mouse.current[1] - LIFT } : null);
+    function onButtonDown(event: MouseEvent) {
+      const use = schemeRef.current;
+      if (pausedRef.current || (use.walkButton === null && !(event.button in use.mouseMoves))) return;
+      event.preventDefault();
+      onMouseMove(event as PointerEvent);
+      if (event.button === use.walkButton) { following = true; stuck = 0; goal = ground(); return; }
+      const slot = use.mouseMoves[event.button];
+      if (slot !== undefined) aiming.current = slot;
+    }
+    function onButtonUp(event: MouseEvent) {
+      const use = schemeRef.current;
+      if (event.button === use.walkButton) following = false;
+      const slot = use.mouseMoves[event.button];
+      if (slot === undefined || aiming.current !== slot) return;
+      // Soltar fora do campo cancela.
+      if (event.target === canvas) release.current(slot);
+      else aiming.current = null;
+    }
+    /** Com o mouse nos controles, o botão direito não abre o menu do navegador. */
+    function onContextMenu(event: MouseEvent) {
+      if (schemeRef.current.id !== 'classic' && event.target instanceof Element && event.target.closest('.rt-arena')) event.preventDefault();
     }
     const onMouseLeave = () => { mouse.current = null; };
     canvas.addEventListener('pointermove', onMouseMove);
     canvas.addEventListener('pointerleave', onMouseLeave);
+    canvas.addEventListener('mousedown', onButtonDown);
+    window.addEventListener('mouseup', onButtonUp);
+    window.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('keydown', onKeyDown, captureKeys);
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
@@ -287,11 +327,25 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       let dx = 0;
       let dy = 0;
       let slot: number | null = null;
+      const use = schemeRef.current;
       for (const key of held) {
-        dx += directions[key]![0];
-        dy += directions[key]![1];
+        const way = use.directions[key];
+        if (!way) continue;
+        dx += way[0];
+        dy += way[1];
       }
-      arena.pointer = mouse.current;
+      dx = Math.sign(dx);
+      dy = Math.sign(dy);
+      if (use.walkButton === null) goal = null;
+      if (goal) {
+        const way = walkToward(arena.walls, arena.player, goal);
+        if (way) [dx, dy] = way;
+        else goal = null;
+      }
+      locked = assistRef.current && mouse.current
+        ? assistTarget(mouse.current, arena.foes.filter((foe) => foe.state === 'active').map((foe) => foe.body)) : null;
+      const aim: readonly [number, number] | null = locked ? [locked.x, locked.y] : mouse.current;
+      arena.pointer = aim;
       // Segurando um golpe, o Pokémon já vira para o mouse.
       if (aiming.current !== null && arena.pointer && !arena.player.moving) {
         const x = arena.pointer[0] - arena.player.x;
@@ -315,12 +369,19 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       const bot = autoRef.current && !demo ? autoCommand(arena, pilot, dt) : null;
       const walking = dx !== 0 || dy !== 0;
       if (bot?.pointer) arena.pointer = bot.pointer;
-      if (aiming.current !== null) arena.pointer = mouse.current;
+      if (aiming.current !== null) arena.pointer = aim;
+      // O dash do MOBA vai para o ponteiro (não para o inimigo em que a mira grudou).
+      const point = use.dodgeToMouse && dodge ? ground() : null;
+      const before = { x: arena.player.x, y: arena.player.y };
       stepArena(arena, {
-        dx: walking || !bot ? Math.sign(dx) : bot.dx, dy: walking || !bot ? Math.sign(dy) : bot.dy,
+        dx: walking || !bot ? dx : bot.dx, dy: walking || !bot ? dy : bot.dy,
+        dodgeTo: point ? [point.x - arena.player.x, point.y - arena.player.y] : null,
         slot: slot ?? (bot && aiming.current === null ? bot.slot : null),
         swap: swap ?? bot?.swap, ball: throwing, dodge: dodge || bot?.dodge, item: item ?? bot?.item, form: form ?? bot?.form,
       }, dt);
+      // Clicou onde não dá para chegar: desiste em vez de ficar empurrando o obstáculo.
+      stuck = goal && !following && Math.hypot(arena.player.x - before.x, arena.player.y - before.y) < 0.005 ? stuck + dt : 0;
+      if (stuck > 0.6) { goal = null; stuck = 0; }
       // Rastro da esquiva.
       if (arena.dodge) ghosts.push({ x: arena.player.x, y: arena.player.y, age: 0 });
       for (const ghost of ghosts) ghost.age += dt;
@@ -586,6 +647,14 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       }
       drawHazards();
       drawStrikes(context, tile, arena);
+      for (const [at, radius, color] of [[goal, 0.28, '#4ade80'], [locked, locked ? locked.radius + 0.25 : 0, '#f87171']] as const) {
+        if (!at) continue;
+        context.beginPath();
+        context.ellipse(at.x * tile, at.y * tile, radius * tile, radius * tile * 0.6, 0, 0, Math.PI * 2);
+        context.strokeStyle = color;
+        context.lineWidth = tile * 0.07;
+        context.stroke();
+      }
       fx.drawGround(context, tile, arena);
       if (aiming.current !== null && !arena.casting && arena.moves[aiming.current]) drawRange(context, tile, arena, aiming.current);
       const foes = onField();
@@ -652,7 +721,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       const dodging = dodgeButton.current;
       if (dodging) {
         dodging.dataset.ready = String(arena.dodgeWait <= 0);
-        const text = arena.dodgeWait > 0 ? `⇧ Esquiva ⏱ ${seconds(arena.dodgeWait)} / ${seconds(DODGE_COOLDOWN)}` : `⇧ Esquiva (Shift) ⏱ ${seconds(DODGE_COOLDOWN)}`;
+        const text = arena.dodgeWait > 0 ? `⇧ Esquiva ⏱ ${seconds(arena.dodgeWait)} / ${seconds(DODGE_COOLDOWN)}` : `⇧ Esquiva (${schemeRef.current.dodgeLabel}) ⏱ ${seconds(DODGE_COOLDOWN)}`;
         if (dodging.textContent !== text) dodging.textContent = text;
       }
       ITEMS.forEach((item, i) => {
@@ -706,6 +775,9 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       observer.disconnect();
       canvas.removeEventListener('pointermove', onMouseMove);
       canvas.removeEventListener('pointerleave', onMouseLeave);
+      canvas.removeEventListener('mousedown', onButtonDown);
+      window.removeEventListener('mouseup', onButtonUp);
+      window.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('keydown', onKeyDown, captureKeys);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -714,12 +786,12 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
 
   return (
     <div className="rt-stage">
-          <canvas ref={canvasRef} aria-label="Arena" />
+          <div className="rt-field"><canvas ref={canvasRef} aria-label="Arena" /></div>
           <div className="rt-team">
             {names.map((name, i) => (
               <button key={`${i}-${name}`} type="button" ref={(element) => { cards.current[i] = element; }}
                 onClick={(event) => { queuedSwap.current = i; event.currentTarget.blur(); }}>
-                <kbd>{teamKeys[i]}</kbd>
+                <kbd>{scheme.teamKeys[i]}</kbd>
                 <strong>{name}</strong>
                 <i />
               </button>
@@ -749,7 +821,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
                   onContextMenu={(event) => event.preventDefault()}
                   // Enter ou espaço com o botão em foco.
                   onClick={(event) => { if (event.detail === 0) release.current(slot); }}>
-                  <kbd>{slot + 1}</kbd>
+                  <kbd>{scheme.moveLabels[slot]}</kbd>
                   <strong>{data.displayName}</strong>
                   <span>{[TYPE_LABELS[data.type], powerLabel(name)].join(' · ')}</span>
                   <span className="rt-info"><em data-cd /><AreaMark name={name} /></span>
@@ -766,7 +838,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
             ))}
             {balls.length > 0 && (
               <>
-                <button type="button" onClick={(event) => { throwRef.current(); event.currentTarget.blur(); }}>Lançar bola (F)</button>
+                <button type="button" onClick={(event) => { throwRef.current(); event.currentTarget.blur(); }}>Lançar bola ({scheme.ballLabel})</button>
                 {balls.map((one) => (
                   <button key={one.id} type="button" aria-pressed={ball === one.id} disabled={one.count === 0} onClick={(event) => { setBall(one.id); event.currentTarget.blur(); }}>
                     {one.label}{one.count === undefined ? '' : ` ×${one.count}`}

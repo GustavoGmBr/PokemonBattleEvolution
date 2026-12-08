@@ -12,6 +12,8 @@ import {
 } from '@/lib/arena-modes';
 import { trainerSprites } from '@/lib/trainer-sprites';
 import { ArenaView, AreaMark, powerLabel, seconds, type ArenaScene } from './arena-view';
+import { schemeOf } from '@/lib/battle-controls';
+import { useSettings } from '@/lib/settings';
 import '@/styles/realtime-arena.css';
 
 /** O cenário de cada modo de teste, como é no jogo: o desenho e os obstáculos. */
@@ -88,6 +90,7 @@ export function RealtimeArenaScreen() {
   /** quem começa a luta é o que está sendo editado */
   const lead = demo ? 0 : Math.max(0, team.indexOf(member));
   const [auto, setAuto] = useState(false);
+  const { controls } = useSettings();
 
   const setup = useCallback((): ArenaScene => {
     const kind = demo ? 'treino' : test.kind;
@@ -196,7 +199,7 @@ export function RealtimeArenaScreen() {
           balls={wild && !demo ? testBalls : noBalls}>
           <p>
             {[...new Set(foeIds)].map((id) => `${nameOf(id)}: ${speciesKit(id, gym?.level).map((name) => battleMoves.get(name)!.displayName).join(', ') || 'Tackle'}`).join(' · ')}.<br />
-            WASD ou setas andam; os golpes vão na direção do mouse; 1 a 4 (ou J, K, L, I) atacam. Shift esquiva. Q e E (ou 5 a 0) trocam de Pokémon. Esc cancela a mira.
+            {schemeOf(controls).help} Esc cancela a mira.
           </p>
         </ArenaView>
         <aside className="rt-review">

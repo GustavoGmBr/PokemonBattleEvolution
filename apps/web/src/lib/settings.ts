@@ -1,6 +1,7 @@
 // Preferências do jogador, guardadas neste navegador (valem para todos os saves).
 // "Reduzir animações" tem o seu próprio hook (use-motion-preference.ts).
 import { useSyncExternalStore } from 'react';
+import type { ControlSchemeId } from './battle-controls.ts';
 import { gameStorage } from './game-storage.ts';
 
 export const themes = [
@@ -43,10 +44,14 @@ export type Settings = {
   effectsVolume: number;
   /** Auto-batalha: o jogo escolhe o golpe de cada turno (e quem entra quando um Pokémon cai). */
   autoBattle: boolean;
+  /** Esquema de controle da batalha em tempo real. */
+  controls: ControlSchemeId;
+  /** Nos esquemas com mouse, a mira gruda no inimigo perto do ponteiro. */
+  aimAssist: boolean;
 };
 
 export const defaultSettings: Settings = {
-  theme: 'auto', textSpeed: 'normal', animationSpeed: 'normal', radioEnabled: false, radioVolume: 0.5, videoEnabled: false, effectsEnabled: true, effectsVolume: 0.7, autoBattle: false,
+  theme: 'auto', textSpeed: 'normal', animationSpeed: 'normal', radioEnabled: false, radioVolume: 0.5, videoEnabled: false, effectsEnabled: true, effectsVolume: 0.7, autoBattle: false, controls: 'classic', aimAssist: true,
 };
 
 const storageKey = 'pokesim-evolution:settings';
@@ -74,6 +79,8 @@ export function readSettings(raw: string | null): Settings {
       effectsEnabled: value.effectsEnabled !== false,
       effectsVolume: level(value.effectsVolume, defaultSettings.effectsVolume),
       autoBattle: value.autoBattle === true,
+      controls: value.controls === 'mouse' || value.controls === 'moba' ? value.controls : 'classic',
+      aimAssist: value.aimAssist !== false,
     };
   } catch {
     return defaultSettings;

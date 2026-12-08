@@ -265,13 +265,11 @@ export const wildCap = levelCapOf;
 export type Standing = {
   badges: number; cap: number;
   /** passo na régua única (0–36): libera evoluções e dá peso às formas */ step: number;
-  /** já pode escolher o bioma (venceu algum campeão) */ mapChoice?: boolean;
   /** espécies já capturadas: pesam menos ao sortear os moradores */ caught?: readonly number[];
   /** regiões com todos os ginásios vencidos: liberam lendários, místicos, Ultra Beasts e paradoxos delas */ rare?: readonly number[];
 };
 export const standingOf = (progress: CapProgress & { caughtSpecies?: readonly number[] }): Standing => ({
   badges: wildBadges(progress), cap: wildCap(progress), step: rulerStepOf(progress),
-  mapChoice: progress.challenges ? mapChoiceRegions({ cycle: progress.cycle ?? 0, challenges: progress.challenges }).length > 0 : false,
   caught: progress.caughtSpecies ?? [],
   rare: progress.challenges ? rareRegionsOf({ cycle: progress.cycle ?? 0, challenges: progress.challenges, badges: progress.badges }) : [],
 });
@@ -296,17 +294,8 @@ export function defaultSettings(cap: number): WildSettings {
 
 export function settingsOf(board: WildBoard, standing: Standing): WildSettings {
   const [minLevel, maxLevel] = clampLevels(board.minLevel, board.maxLevel, standing.cap);
-  return { minLevel, maxLevel, map: canChooseMap(standing) ? board.chosenMap : null };
+  return { minLevel, maxLevel, map: board.chosenMap };
 }
-
-/** Regiões em que o mapa pode ser escolhido: as que já tiveram o Campeão vencido (todas no Novo Jogo+) e, com todas completas, o mapa misto. */
-export function mapChoiceRegions(progress: CompletionProgress): number[] {
-  const regions = challenges.regions.map((_, index) => index + 1).filter((region) => regionStage(progress, region) === 3);
-  return mixedUnlocked(progress) ? [mixedRegion, ...regions] : regions;
-}
-
-/** Escolher o bioma (em vez de sorteá-lo) só é possível depois de vencer o primeiro Campeão. */
-export const canChooseMap = (standing: Standing) => standing.mapChoice === true;
 
 /** Todas as regiões: no mapa único nascem espécies de todas as gerações. */
 export const allRegions: readonly number[] = challenges.regions.map((_, index) => index + 1);
@@ -424,7 +413,6 @@ export function searchMap(settings: WildSettings, standing: Standing, population
 
   let map: WildMapId;
   if (settings.map) {
-    if (!canChooseMap(standing)) return 'Escolher o bioma só será possível depois de vencer o primeiro Campeão.';
     if (!maps.includes(settings.map)) return 'Nenhum Pokémon aparece neste mapa ainda.';
     map = settings.map;
   } else {
