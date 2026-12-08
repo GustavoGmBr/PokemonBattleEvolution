@@ -10,7 +10,7 @@ import type { ChangeGame, GameState, GameUpdate } from '@/lib/game-state';
 import { getTreasure, sellAllTreasures, sellTreasure, treasuresValue } from '@/lib/treasures';
 import { formatMoney } from './trainer-card';
 import { boxPokemon, type OwnedPokemon } from '@/lib/pokemon-collection';
-import { evolutionChoices, formChoices, itemName, trainingItems, usePokemonItem } from '@/lib/training';
+import { evolutionChoices, formChoices, itemName, trainingItems, usePokemonItem, zChoices } from '@/lib/training';
 import { pokemonName } from './pokemon-ui';
 import '@/styles/bag.css';
 
@@ -23,6 +23,7 @@ export function TrainingActions({ pokemon, game, change, onlyItem, mode = 'all',
     ...(mode !== 'evolution' ? trainingItems.filter((item) => bag[item]).map((item) => ({ label: itemName(item), item, reason: undefined })) : []),
     ...(mode !== 'training' ? evolutionChoices(pokemon, Date.now()).map((choice) => ({ ...choice, label: `Evoluir para ${choice.label}` })) : []),
     ...(mode !== 'training' ? formChoices(game, pokemon).map((choice) => ({ ...choice, label: choice.unlock ? `Liberar ${choice.label}` : `Transformar em ${choice.label}` })) : []),
+    ...(mode !== 'training' ? zChoices(pokemon).map((choice) => ({ ...choice, label: `Liberar Z-move ${choice.label}` })) : []),
   ].filter((choice) => !onlyItem || choice.item === onlyItem);
   return (
     <div className="grid gap-2">

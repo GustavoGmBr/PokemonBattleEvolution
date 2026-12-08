@@ -1,10 +1,10 @@
 // Montagem dos testes da arena: equipe, modos, ginásios e o sorteio da captura.
 import {
-  arenaMoves, newArena, prototypeMoves, type Arena, type FighterSetup, type FormSetup, type Loadout, type Mode,
+  arenaMoves, gmaxUltimate, newArena, prototypeMoves, zUltimate, type Arena, type FighterSetup, type FormSetup, type Loadout, type Mode,
 } from '@pokesim-evolution/engine';
 import { battleMoves, getBattleSpecies, typeChart, type TypeName } from '@pokesim-evolution/data/battle-data';
 import challenges from '@pokesim-evolution/data/challenges';
-import { getPokemon } from '@pokesim-evolution/data/pokedex';
+import { getPokemon, pokedexEntries } from '@pokesim-evolution/data/pokedex';
 import { attemptCapture } from './battle/capture';
 import { rngFrom } from './battle/rng';
 import { calcStats } from './battle/stats';
@@ -39,6 +39,8 @@ export const leaders = (challenges.regions as unknown as { id: string; circuits:
 export const leaderOf = (key: string) => leaders.find((leader) => leader.key === key) ?? leaders[0]!;
 
 export const nameOf = (id: number) => getPokemon(id)!.displayName;
+/** A espécie que tem esta forma de batalha. */
+export const speciesOfForm = (form: string) => pokedexEntries.find((entry) => speciesBattleForms(entry.id).some((one) => one.name === form))?.id;
 
 export const loadoutOf = (name: string): Loadout => ({ ...arenaMoves.get(name)!, data: battleMoves.get(name)! });
 /** Todos os golpes, para o Metronome sortear. */
@@ -96,13 +98,15 @@ function setupOf(id: number, level: number, extra: { bulk?: number; grow?: numbe
 }
 
 /** No teste, todas as formas de batalha da espécie ficam liberadas. */
-function testForms(id: number, level: number): FormSetup[] {
+function testForms(id: number, level: number, moves: readonly Loadout[]): FormSetup[] {
   return speciesBattleForms(id).map((form) => {
     const look = localFormSprite(form.name) ?? getPokemon(id)!.sprite;
+    const stats = formStats({ level, ivs, shiny: false }, form.baseStats, form.kind);
     return {
+      ultimate: gmaxUltimate(form.name, moves, stats),
       name: form.name, label: form.displayName, kind: form.kind,
       setup: {
-        level, types: form.types, stats: formStats({ level, ivs, shiny: false }, form.baseStats, form.kind), baseSpeed: form.baseStats.spe,
+        level, types: form.types, stats, baseSpeed: form.baseStats.spe,
         radius: bodyRadius(look), look, name: form.displayName,
       },
     };
@@ -118,7 +122,8 @@ export type Built = {
   title: string;
 };
 
-export function buildTest(test: Test, team: readonly TeamMember[], fights: boolean, lead = 0): Built {
+/** `special`: ultimate a demonstrar no lugar da do tipo de quem está em campo. */
+export function buildTest(test: Test, team: readonly TeamMember[], fights: boolean, lead = 0, special?: Loadout): Built {
   const gym = test.kind === 'ginasio' ? leaderOf(test.leader) : null;
   // No ginásio a sua equipe luta no mesmo nível do líder.
   const level = gym?.level ?? LEVEL;
@@ -139,7 +144,12 @@ export function buildTest(test: Test, team: readonly TeamMember[], fights: boole
 
   const arena: Arena = newArena({
     mode, fights, lead, pool: everyMove,
-    team: team.map((member) => ({ setup: setupOf(member.id, level), moves: member.moves.map(loadoutOf), forms: testForms(member.id, level) })),
+    team: team.map((member) => {
+      const setup = setupOf(member.id, level);
+      const moves = member.moves.map(loadoutOf);
+      // No teste todo mundo já tem o Z-move do primeiro tipo.
+      return { setup, moves, forms: testForms(member.id, level, moves), ultimate: special ?? zUltimate(setup.types[0]!, moves, setup.stats) };
+    }),
     foes: list.map(({ id, setup, leader }) => ({ setup, leader, moves: speciesKit(id, level).map(loadoutOf) })),
     boss: bossType ? { type: bossType } : undefined,
     effectiveness: (type, defender) => effectiveness(typeChart, type as TypeName, defender as TypeName[]),

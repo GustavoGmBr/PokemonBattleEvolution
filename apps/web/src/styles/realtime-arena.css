@@ -84,3 +84,8 @@
 .rt-result .rt-bad { color: #fca5a5; }
 .rt-result button { padding: 9px 14px; border: 1px solid #ffb52e; border-radius: 8px; background: #3a2c14; color: inherit; cursor: pointer; }
 .rt-balls button.rt-form { border-color: #c084fc; color: #e9d5ff; }
+
+/* Ultimate (Z-move / G-Max): mesma caixa dos golpes, com moldura dourada. */
+.rt-moves button.rt-ultimate { border-color: #fbbf24; box-shadow: 0 0 0 1px #fbbf24 inset; }
+.rt-moves button.rt-ultimate[data-ready='true'] { animation: rt-ultimate-glow 1.2s ease-in-out infinite alternate; }
+@keyframes rt-ultimate-glow { from { box-shadow: 0 0 0 1px #fbbf24 inset, 0 0 2px #fbbf24; } to { box-shadow: 0 0 0 1px #fbbf24 inset, 0 0 14px #fbbf24; } }

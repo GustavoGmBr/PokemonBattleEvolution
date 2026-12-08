@@ -2,6 +2,7 @@
 import { newCooldowns, type Cooldowns } from './cooldowns.ts';
 import { start } from './effects.ts';
 import { step as stepTo } from './walls.ts';
+import { FOE_ULTIMATE_DELAY } from './ultimates.ts';
 import { ARENA, FAINT_TIME, newFighter, note, type Arena, type Dash, type Fighter, type FighterSetup, type Loadout } from './arena.ts';
 
 /** `training`: o alvo levanta de novo. `wild`: fica desmaiado e pode ser capturado. `trainer`: entra o próximo da equipe. */
@@ -22,6 +23,7 @@ export type Mind = {
   /** há quanto tempo vê um golpe vindo, e o lado para o qual rodeia */
   alarm: number; side: 1 | -1; turned: number;
   casting: { move: Loadout; left: number; dx: number; dy: number } | null;
+  ultimate?: Loadout;
 };
 
 export type Foe = {
@@ -35,7 +37,7 @@ export type Foe = {
   leader: boolean;
 };
 
-export type FoeSetup = { setup: FighterSetup; moves?: readonly Loadout[]; leader?: boolean };
+export type FoeSetup = { setup: FighterSetup; moves?: readonly Loadout[]; leader?: boolean; ultimate?: Loadout };
 
 /** Onde cada inimigo de um grupo aparece, em volta do primeiro. */
 const spots = [[0, 0], [2, -3], [2, 3], [4, -1], [4, 1.5], [1, -5.5], [1, 5.5]] as const;
@@ -46,7 +48,7 @@ export function spawnPoint(index: number, mode: Mode): [number, number] {
   return [ARENA.width / 2 + 3 + dx, ARENA.height / 2 + dy];
 }
 
-export function newFoe({ setup, moves, leader }: FoeSetup, index: number, mode: Mode, attempts = CAPTURE_ATTEMPTS): Foe {
+export function newFoe({ setup, moves, leader, ultimate }: FoeSetup, index: number, mode: Mode, attempts = CAPTURE_ATTEMPTS): Foe {
   const [x, y] = spawnPoint(index, mode);
   return {
     body: newFighter(setup, x, y, 1),
@@ -56,7 +58,7 @@ export function newFoe({ setup, moves, leader }: FoeSetup, index: number, mode: 
         data: { name: 'tackle', displayName: 'Tackle', type: setup.types[0]!, category: 'physical', power: 50 },
       }],
       // Em grupo, cada um começa num tempo diferente para não atacarem juntos.
-      cooldowns: newCooldowns(), casting: null, dash: null, wait: 1 + index * 0.35, alarm: 0, side: index % 2 ? -1 : 1, turned: 0,
+      ultimate, cooldowns: { ...newCooldowns(), moves: ultimate ? { [ultimate.name]: FOE_ULTIMATE_DELAY } : {} }, casting: null, dash: null, wait: 1 + index * 0.35, alarm: 0, side: index % 2 ? -1 : 1, turned: 0,
     },
     state: mode === 'trainer' && index > 0 ? 'waiting' : 'active',
     timer: 0,

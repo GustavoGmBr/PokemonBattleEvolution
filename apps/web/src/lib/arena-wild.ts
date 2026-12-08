@@ -1,7 +1,7 @@
 // Ponte entre o jogo e a arena: monta a luta com a equipe de verdade (selvagens, treinadores, ginásios, chefes e Torre),
 // dá a experiência a cada desmaio e transforma o fim da arena no resultado que o save já sabe gravar.
 import {
-  AILMENT_TIME, arenaMoves, boosted, has, HP_SCALE, ITEMS, newArena, standing, type Arena, type FighterSetup, type FormSetup, type Loadout, type Walls,
+  AILMENT_TIME, arenaMoves, gmaxUltimate, zUltimate, boosted, has, HP_SCALE, ITEMS, newArena, standing, type Arena, type FighterSetup, type FormSetup, type Loadout, type Walls,
 } from '@pokesim-evolution/engine';
 import { battleMoves, getBattleSpecies, typeChart, type TypeName } from '@pokesim-evolution/data/battle-data';
 import { getPokemon } from '@pokesim-evolution/data/pokedex';
@@ -10,7 +10,7 @@ import { attemptCapture } from './battle/capture';
 import { circuits, completeOpponent, type Opponent } from './battle/challenges';
 import { awardFoeExp, type BattleEvent, type BattleState, type Combatant } from './battle/engine';
 import { rngFrom } from './battle/rng';
-import { battleContext, keepBoss, settleBattle, startHordeBattle, startOpponentBattle, startWildBattle, type BattleOutcome } from './battle/session';
+import { battleContext, keepBoss, settleBattle, startHordeBattle, startOpponentBattle, startWildBattle, type BattleOutcome, foeFormLevel } from './battle/session';
 import { availableForms, formStats, type BattleForm } from './battle/transform';
 import { effectiveness } from './battle/typechart';
 import { everyMove, loadoutOf } from './arena-modes';
@@ -55,14 +55,27 @@ function formSetup(c: Combatant, form: BattleForm, extra: Extra = {}): FighterSe
 }
 
 const formsOf = (c: Combatant): FormSetup[] =>
-  availableForms({ ...c, hp: 1 }).map((form) => ({ name: form.name, label: form.displayName, kind: form.kind, setup: formSetup(c, form) }));
+  availableForms({ ...c, hp: 1 }).map((form) => {
+    const setup = formSetup(c, form);
+    return { name: form.name, label: form.displayName, kind: form.kind, setup, ultimate: gmaxUltimate(form.name, movesOf(c), setup.stats) };
+  });
 
 function movesOf(c: Combatant): Loadout[] {
   const names = c.moves.map((slot) => slot.name).filter((name) => arenaMoves.has(name));
   return (names.length ? names : ['tackle']).map(loadoutOf);
 }
 
-const memberOf = (c: Combatant) => ({ setup: setupOf(c), moves: movesOf(c), forms: formsOf(c) });
+/** O Z-move que ele leva: dos liberados que combinam com os tipos, o mais forte (empate: o último liberado). */
+function zOf(c: Combatant, unlocked: readonly string[] = []): Loadout | undefined {
+  const moves = movesOf(c);
+  return unlocked.filter((type) => (c.types as readonly string[]).includes(type)).reverse()
+    .flatMap((type) => zUltimate(type, moves, c.stats) ?? [])
+    .sort((a, b) => b.data.power - a.data.power)[0];
+}
+const memberOf = (game: GameState) => (c: Combatant) => ({
+  setup: setupOf(c), moves: movesOf(c), forms: formsOf(c),
+  ultimate: zOf(c, game.collection.team.find((pokemon) => pokemon.uid === c.ref)?.zMoves),
+});
 const matchup = (type: string, defender: readonly string[]) => effectiveness(typeChart, type as TypeName, defender as TypeName[]);
 /** Passa o HP da arena para a escala do jogo. */
 const scaled = (body: { hp: number; maxHp: number }, full: number) => (body.hp <= 0 ? 0 : Math.max(1, Math.round((body.hp / body.maxHp) * full)));
@@ -176,7 +189,7 @@ export function startWildFight(game: GameState, encounter: WildEncounter, { rand
 
   const arena: Arena = newArena({
     mode: 'wild', fights: true, lead: state.player.active, pool: everyMove, random, walls, attempts,
-    team: mine.map(memberOf),
+    team: mine.map(memberOf(game)),
     foes: theirs.map((c, i) => ({
       setup: setupOf(c, !horde ? {} : i === leader ? { bulk: 1.1, grow: 1.3 } : { bulk: FOLLOWER_BULK }),
       moves: movesOf(c), leader: i === leader,
@@ -266,9 +279,16 @@ export function startOpponentFight(game: GameState, opponent: Opponent, { random
 
   const arena = newArena({
     mode: 'trainer', fights: true, lead: Math.max(0, mine.findIndex((c) => c.hp > 0)), pool: everyMove, random, walls,
-    team: mine.map(memberOf),
+    team: mine.map(memberOf(game)),
     // Quem pode transformar já entra transformado.
-    foes: theirs.map((c) => ({ setup: c.forms?.[0] ? formSetup(c, c.forms[0], extra) : setupOf(c, extra), moves: movesOf(c) })),
+    foes: theirs.map((c, i) => {
+      const setup = c.forms?.[0] ? formSetup(c, c.forms[0], extra) : setupOf(c, extra);
+      const moves = movesOf(c);
+      // Gigantamax usa o golpe G-Max; o último de ginásio, Elite ou campeão (e o chefe), do nível 50 em diante, tem Z-move.
+      const ace = (boss || opponent.mode === 'ginasios') && i === theirs.length - 1 && c.level >= foeFormLevel;
+      const ultimate = (c.forms?.[0] && gmaxUltimate(c.forms[0].name, moves, setup.stats)) || (ace ? zUltimate(setup.types[0]!, moves, setup.stats) : undefined);
+      return { setup, moves, ultimate };
+    }),
     boss: boss || opponent.mode === 'ginasios' ? { type: theme } : undefined,
     foePotion: !tower && opponent.skill > 1 ? TRAINER_POTION * HP_SCALE : 0,
     effectiveness: matchup,

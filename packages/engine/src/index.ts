@@ -17,3 +17,4 @@ export * from './items.ts';
 export * from './auto.ts';
 export * from './walls.ts';
 export * from './forms.ts';
+export * from './ultimates.ts';

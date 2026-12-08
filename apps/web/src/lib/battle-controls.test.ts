@@ -8,7 +8,7 @@ test('em cada esquema, nenhuma tecla faz duas coisas', () => {
   for (const scheme of controlSchemes) {
     const used = [
       ...Object.keys(scheme.moveKeys), ...Object.keys(scheme.directions), ...scheme.teamKeys, ...Object.keys(scheme.cycleKeys),
-      ...scheme.dodgeKeys, scheme.ballKey, ...(scheme.stopKey ? [scheme.stopKey] : []), 'z', 'x', 'c', 'g', 'v', 't',
+      ...scheme.dodgeKeys, scheme.ballKey, scheme.ultimateKey, ...(scheme.stopKey ? [scheme.stopKey] : []), 'z', 'x', 'c', 'g', 'v', 't',
     ];
     assert.deepEqual(used.filter((key, i) => used.indexOf(key) !== i), [], scheme.id);
     const slots = new Set([...Object.values(scheme.moveKeys), ...Object.values(scheme.mouseMoves)]);

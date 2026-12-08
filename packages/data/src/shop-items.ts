@@ -7,6 +7,7 @@ export const shopCategories = [
   { id: 'evolucao', label: 'Evolução' },
   { id: 'mega', label: 'Mega' },
   { id: 'primal', label: 'Primal' },
+  { id: 'z', label: 'Cristais Z' },
   { id: 'ivs', label: 'IVs' },
   { id: 'buff', label: 'Amuletos' },
 ] as const;

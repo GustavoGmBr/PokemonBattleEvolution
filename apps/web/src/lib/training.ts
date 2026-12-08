@@ -1,4 +1,5 @@
 import data from '@pokesim-evolution/data/training';
+import { Z_MOVES } from '@pokesim-evolution/engine';
 import formSprites from './form-sprites.json';
 import { getPokemon, typeLabels } from '@pokesim-evolution/data/pokedex';
 import { battleMoves, getBattleItem, getBattleSpecies, type BattleSpecies } from '@pokesim-evolution/data/battle-data';
@@ -37,7 +38,7 @@ export function remoteFormSprite(id: number, shiny: boolean) {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${shiny ? 'shiny/' : ''}${id}.png`;
 }
 
-type Choice = { label: string; item?: string; reason?: string; species?: number; form?: string; /** forma de batalha: o item libera, sem mudar o Pokémon */ unlock?: boolean };
+type Choice = { label: string; item?: string; reason?: string; species?: number; form?: string; /** tipo do Z-move a liberar */ z?: string; /** forma de batalha: o item libera, sem mudar o Pokémon */ unlock?: boolean };
 
 export function evolutionChoices(pokemon: OwnedPokemon, now: number): Choice[] {
   const hour = new Date(now).getHours();
@@ -74,6 +75,16 @@ export function formChoices(game: GameState, pokemon: OwnedPokemon): Choice[] {
       missing.length ? `Falta ${missing.join(' e ')} na coleção.` : undefined;
     return { label: form.displayName, form: form.name, item: form.requiredItem ?? undefined, reason, ...(isBattleFormName(form.name) ? { unlock: true } : {}) };
   });
+}
+
+/** Cristal Z de cada tipo. */
+export const zCrystals: Readonly<Record<string, string>> = { 'normalium-z': 'normal', 'fightinium-z': 'fighting', 'flyinium-z': 'flying', 'poisonium-z': 'poison', 'groundium-z': 'ground', 'rockium-z': 'rock', 'buginium-z': 'bug', 'ghostium-z': 'ghost', 'steelium-z': 'steel', 'firium-z': 'fire', 'waterium-z': 'water', 'grassium-z': 'grass', 'electrium-z': 'electric', 'psychium-z': 'psychic', 'icium-z': 'ice', 'dragonium-z': 'dragon', 'darkinium-z': 'dark', 'fairium-z': 'fairy' };
+
+/** Os Z-moves que este Pokémon pode liberar: um por tipo que ele tem. */
+export function zChoices(pokemon: OwnedPokemon): Choice[] {
+  const types: readonly string[] = formOf(pokemon)?.types ?? getBattleSpecies(pokemon.species)?.types ?? [];
+  return Object.entries(zCrystals).filter(([, type]) => types.includes(type) && !pokemon.zMoves?.includes(type))
+    .map(([item, type]) => ({ label: Z_MOVES[type]!.label, item, z: type }));
 }
 
 function train(game: GameState, pokemon: OwnedPokemon, item: string): OwnedPokemon | string {
@@ -124,6 +135,11 @@ export function usePokemonItem(uid: string, action: { item: string } | Choice, n
       const evolved = getBattleSpecies(action.species)!;
       next = { ...pokemon, species: action.species, exp: expForLevel(evolved.growthRate, pokemon.level),
         moves: pokemon.moves ?? levelUpMoves(previous, pokemon.level, battleMoves).map(({ name }) => name) };
+    } else if ('z' in action && action.z) {
+      const choice = zChoices(pokemon).find((entry) => entry.z === action.z);
+      if (!choice) return 'Este Pokémon não pode liberar esse Z-move.';
+      item = choice.item;
+      next = { ...pokemon, zMoves: [...(pokemon.zMoves ?? []), action.z] };
     } else if ('form' in action && action.form) {
       const choice = formChoices(game, pokemon).find((entry) => entry.form === action.form && !entry.reason);
       if (!choice) return 'Os requisitos da forma ainda não foram cumpridos.';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
+import { GMAX_MOVES, Z_MOVES, zUltimate,
   arenaMoves, bugMoves, cooldownFor, darkMoves, dragonMoves, electricMoves, fairyMoves, fightingMoves, fireMoves, flyingMoves, ghostMoves, grassMoves, groundMoves, iceMoves, normalMoves, poisonMoves, psychicMoves, rockMoves, steelMoves, waterMoves,
   type Walls,
 } from '@pokesim-evolution/engine';
@@ -7,7 +7,7 @@ import { battleMoves, getBattleSpecies } from '@pokesim-evolution/data/battle-da
 import { pokedexEntries } from '@pokesim-evolution/data/pokedex';
 import { TYPE_LABELS } from '@/lib/battle/typechart';
 import { biomeOfType, bossScenery, bossZone, stadiumScenery, wallsOf, wildScenery } from '@/lib/arena-scenery';
-import {
+import { speciesOfForm,
   buildTest, defaultMoves, fullKit, leaderOf, leaders, nameOf, savedTeam, saveTeam, speciesKit, loadoutOf, TEAM_SIZE, testKinds, type Test, type TestKind,
 } from '@/lib/arena-modes';
 import { trainerSprites } from '@/lib/trainer-sprites';
@@ -66,6 +66,11 @@ const batches = [
   { label: 'Psíquico', names: psychicMoves.map((move) => move.name) },
   { label: 'Normal', names: normalMoves.map((move) => move.name) },
 ];
+/** Z-moves e golpes G-Max (as duas formas do Toxtricity usam o mesmo golpe). */
+const specials = [
+  { label: 'Z-moves', kind: 'z' as const, list: Object.entries(Z_MOVES).map(([key, def]) => ({ key, def })) },
+  { label: 'G-Max', kind: 'gmax' as const, list: Object.entries(GMAX_MOVES).filter(([key]) => key !== 'toxtricity-low-key-gmax').map(([key, def]) => ({ key, def })) },
+];
 const batchOf = (name: string) => batches.find((batch) => batch.names.includes(name))!;
 /** Recarga total do golpe para um Pokémon com este Speed base. */
 const totalCooldown = (name: string, id: number) => seconds(cooldownFor(loadoutOf(name), getBattleSpecies(id)!.baseStats.spe));
@@ -84,31 +89,44 @@ export function RealtimeArenaScreen() {
   const [search, setSearch] = useState('');
   /** golpe sendo demonstrado na tecla 1; `all` segue para o próximo sozinho */
   const [demo, setDemo] = useState<{ name: string; all: boolean } | null>(null);
+  /** ultimate sendo demonstrada: a chave é o tipo (Z-move) ou a forma Gigantamax */
+  const [special, setSpecial] = useState<{ kind: 'z' | 'gmax'; key: string } | null>(null);
   const member = team[editing] ?? team[0]!;
   /** a equipe em campo; na demonstração, só o editado, com o golpe mostrado no primeiro espaço */
-  const lineup = useMemo(() => (demo ? [{ id: member.id, moves: [demo.name, ...member.moves.slice(1)] }] : team), [team, member, demo]);
+  const lineup = useMemo(() => {
+    if (special) {
+      const id = special.kind === 'gmax' ? speciesOfForm(special.key) ?? member.id : member.id;
+      return [{ id, moves: fullKit(id) }];
+    }
+    return demo ? [{ id: member.id, moves: [demo.name, ...member.moves.slice(1)] }] : team;
+  }, [team, member, demo, special]);
   /** quem começa a luta é o que está sendo editado */
-  const lead = demo ? 0 : Math.max(0, team.indexOf(member));
+  const lead = demo || special ? 0 : Math.max(0, team.indexOf(member));
   const [auto, setAuto] = useState(false);
   const { controls } = useSettings();
 
   const setup = useCallback((): ArenaScene => {
-    const kind = demo ? 'treino' : test.kind;
-    const built = buildTest(demo ? { ...test, kind } : test, lineup, !demo && fights, lead);
+    const showing = !!demo || !!special;
+    const kind = showing ? 'treino' : test.kind;
+    const preview = special?.kind === 'z' ? zUltimate(special.key, [], getBattleSpecies(lineup[0]!.id)!.baseStats) : undefined;
+    const built = buildTest(showing ? { ...test, kind } : test, lineup, !showing && fights, lead, preview);
     const scenery = testScenery(test, kind, built.arena.foes.length);
     built.arena.walls = scenery?.walls ?? null;
     return {
-      arena: built.arena, foes: built.foes, title: built.title, demo: !!demo,
+      arena: built.arena, foes: built.foes, title: built.title, demo: showing,
+      demoUltimate: !!special, demoForm: special?.kind === 'gmax' ? special.key : undefined,
       backdrop: scenery?.backdrop, intro: kind === 'treino' ? null : testIntro(),
     };
-  }, [test, round, lineup, lead, demo, fights]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [test, round, lineup, lead, demo, special, fights]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function show(name: string, all = false) {
+    setSpecial(null);
     setDemo({ name, all });
   }
 
   /** Muda a equipe e guarda no navegador. */
   function changeTeam(next: typeof team) {
+    setSpecial(null);
     setDemo(null);
     setTeam(next);
     saveTeam(next);
@@ -204,7 +222,7 @@ export function RealtimeArenaScreen() {
         </ArenaView>
         <aside className="rt-review">
           <div className="rt-modes">
-            <button type="button" aria-pressed={building} onClick={(event) => { setBuilding(true); setDemo(null); event.currentTarget.blur(); }}>Equipe</button>
+            <button type="button" aria-pressed={building} onClick={(event) => { setBuilding(true); setDemo(null); setSpecial(null); event.currentTarget.blur(); }}>Equipe</button>
             <button type="button" aria-pressed={!building} onClick={(event) => { setBuilding(false); event.currentTarget.blur(); }}>Ver animações</button>
           </div>
           {building && (
@@ -212,7 +230,7 @@ export function RealtimeArenaScreen() {
               <p>Escolha quem editar. Ele começa a luta.</p>
               <div className="rt-slots">
                 {team.map((one, i) => (
-                  <button key={i} type="button" aria-pressed={one === member} onClick={(event) => { setEditing(i); setDemo(null); event.currentTarget.blur(); }}>
+                  <button key={i} type="button" aria-pressed={one === member} onClick={(event) => { setEditing(i); setDemo(null); setSpecial(null); event.currentTarget.blur(); }}>
                     {nameOf(one.id)}
                   </button>
                 ))}
@@ -249,6 +267,18 @@ export function RealtimeArenaScreen() {
               <button type="button" onClick={(event) => { equip(defaultMoves()); setPicking(0); event.currentTarget.blur(); }}>Golpes de exemplo</button>
             </>
           )}
+          {!building && specials.map((group) => (
+            <details key={group.label}>
+              <summary>{group.label} ({group.list.length})</summary>
+              {group.list.map(({ key, def }) => (
+                <button key={key} type="button" aria-pressed={special?.key === key}
+                  onClick={(event) => { setDemo(null); setSpecial({ kind: group.kind, key }); setRound((value) => value + 1); event.currentTarget.blur(); }}>
+                  {def.label}
+                  <small>{TYPE_LABELS[def.type as keyof typeof TYPE_LABELS]}{group.kind === 'gmax' ? ` · ${nameOf(speciesOfForm(key)!)}` : ''}</small>
+                </button>
+              ))}
+            </details>
+          ))}
           <input type="search" placeholder="Buscar golpe" aria-label="Buscar golpe" value={search} onChange={(event) => setSearch(event.target.value)} />
           {batches.map((batch) => {
             const query = search.trim().toLowerCase();

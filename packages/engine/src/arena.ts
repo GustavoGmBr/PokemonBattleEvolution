@@ -15,6 +15,7 @@ import { dodgeTurn, requestDodge, type Dodge } from './dodge.ts';
 import { HEAL_FACTOR, healingPenalty } from './healing.ts';
 import { around, shotStops, sight, solid, step as stepTo, type Walls } from './walls.ts';
 import { takeForm, type FormSetup } from './forms.ts';
+import { charging, foeUltimate, requestUltimate, ultimatesTurn, type Cast } from './ultimates.ts';
 import { itemsTurn, newBag, useItem, type ItemId, type ItemKind, type ItemShortcut } from './items.ts';
 
 export const ARENA = { width: 28, height: 16 } as const;
@@ -45,7 +46,7 @@ export type Fighter = Attacker & {
   unyielding?: boolean;
 };
 
-export type Loadout = ArenaMove & { data: MoveData };
+export type Loadout = ArenaMove & { data: MoveData; /** Z-move ou G-Max */ ultimate?: { kind: 'z' | 'gmax'; pierce?: boolean } };
 
 export type Side = 'player' | 'target';
 const other = (side: Side): Side => (side === 'player' ? 'target' : 'player');
@@ -89,6 +90,8 @@ export type Arena = {
   projectiles: Projectile[];
   dash: Dash | null;
   hazards: Hazard[];
+  /** Z-moves e golpes G-Max em andamento */
+  ultimates: Cast[];
   /** acertos seguidos que ainda faltam de um golpe múltiplo; `foe` é o inimigo envolvido */
   combos: { move: Loadout; by: Side; left: number; wait: number; done: number; foe: Foe }[];
   /** ponto do mouse no campo, em tiles; com ele, os golpes do jogador vão nessa direção */
@@ -139,6 +142,8 @@ export type Arena = {
 export type Input = { dx: number; dy: number; slot: number | null; swap?: number | null; ball?: string | null; dodge?: boolean; item?: ItemId | ItemShortcut | null;
   /** transformar (Mega, Primal, G-Max) */
   form?: string | null;
+  /** soltar a ultimate (Z-move ou G-Max) */
+  ultimate?: boolean;
   /** direção da esquiva, quando ela não segue o andar (dash para o ponteiro) */
   dodgeTo?: readonly [number, number] | null };
 
@@ -165,7 +170,7 @@ export function newArena(setup: {
   /** golpes do alvo; sem eles, usa um Tackle do próprio tipo */
   targetMoves?: readonly Loadout[]; pool?: readonly Loadout[];
   /** equipe e inimigos; sem eles, valem `player`/`moves` e `target`/`targetMoves` */
-  team?: readonly { setup: FighterSetup; moves: readonly Loadout[]; forms?: readonly FormSetup[] }[];
+  team?: readonly { setup: FighterSetup; moves: readonly Loadout[]; forms?: readonly FormSetup[]; ultimate?: Loadout }[];
   walls?: Walls | null; foePotion?: number;
   foes?: readonly FoeSetup[];
   mode?: Mode; capture?: CaptureRoll; attempts?: number; attackers?: number;
@@ -173,8 +178,8 @@ export function newArena(setup: {
   /** posição de quem começa em campo */
   lead?: number;
 }): Arena {
-  const team = (setup.team ?? [{ setup: setup.player!, moves: setup.moves!, forms: undefined }])
-    .map((member) => newMember(member.setup, member.moves, ARENA.width / 2 - 3, ARENA.height / 2, member.forms));
+  const team = (setup.team ?? [{ setup: setup.player!, moves: setup.moves!, forms: undefined, ultimate: undefined }])
+    .map((member) => newMember(member.setup, member.moves, ARENA.width / 2 - 3, ARENA.height / 2, member.forms, member.ultimate));
   const mode = setup.mode ?? 'training';
   const foes = (setup.foes ?? [{ setup: setup.target!, moves: setup.targetMoves }])
     .map((foe, index) => newFoe(foe, index, mode, setup.attempts));
@@ -190,6 +195,7 @@ export function newArena(setup: {
     projectiles: [],
     dash: null,
     hazards: [],
+    ultimates: [],
     combos: [],
     pointer: null,
     drift: [0, 0],
@@ -510,7 +516,7 @@ function sing(arena: Arena, by: Side, move: Loadout) {
 }
 
 /** Um golpe encostando: proteção, precisão, dano e efeitos. `order`: qual acerto de um golpe múltiplo, começando em 1. */
-function land(arena: Arena, by: Side, loadout: Loadout, order: number) {
+export function land(arena: Arena, by: Side, loadout: Loadout, order: number) {
   const user = arena[by];
   const foe = arena[other(by)];
   if (foe.hp <= 0) return;
@@ -518,7 +524,7 @@ function land(arena: Arena, by: Side, loadout: Loadout, order: number) {
   if (loadout.name === 'dream-eater' && foe.effects.ailment?.kind !== 'sleep') { note(arena, foe, 'Só pega quem está dormindo', 'info'); return; }
   const move = { ...loadout.data, power: (loadout.power ?? loadout.data.power) * (loadout.rising ? order : 1) };
   const contact = loadout.shape.kind === 'melee' || loadout.shape.kind === 'dash';
-  if (has(foe, 'protect')) {
+  if (has(foe, 'protect') && !loadout.ultimate?.pierce) {
     note(arena, foe, 'Bloqueado!', 'info');
     if (!contact) return;
     const { shield } = foe.effects;
@@ -528,7 +534,8 @@ function land(arena: Arena, by: Side, loadout: Loadout, order: number) {
     if (shield === 'kings-shield') stages(arena, user, [{ stat: 'attack', change: -1 }], true);
     return;
   }
-  const chance = hitChance(user, foe);
+  // Ultimate mira sozinha: não erra por precisão.
+  const chance = loadout.ultimate ? 1 : hitChance(user, foe);
   if (chance < 1 && arena.random() >= chance) { note(arena, user, 'Errou!', 'info'); return; }
   if (move.category === 'status') {
     arena.events.push({ kind: 'touch', move: loadout, by, x: foe.x, y: foe.y });
@@ -920,6 +927,8 @@ function rivalTurn(arena: Arena, dt: number) {
     else rival.dash = null;
     return;
   }
+  // Preparando a ultimate: fica parado olhando para o jogador.
+  if (charging(arena, target)) { target.facing = facingOf(...toward(target, player)); return; }
   const casting = rival.casting;
   if (casting) {
     casting.left -= dt;
@@ -944,6 +953,7 @@ function rivalTurn(arena: Arena, dt: number) {
 
   const busy = arena.foes.filter((foe) => foe.mind !== rival && (foe.mind.casting || foe.mind.dash)).length;
   if (rival.wait <= 0 && busy < arena.attackers) {
+    if (foeUltimate(arena)) { rival.wait = RIVAL.wait; return; }
     const move = choose(arena, (option, direction) => covers(arena, 'target', option, direction));
     if (move) {
       use(rival.cooldowns, move.name, cooldownFor(move, target.baseSpeed));
@@ -983,6 +993,7 @@ export function stepArena(arena: Arena, input: Input, dt: number): void {
   itemsTurn(arena, dt);
   if (input.item) useItem(arena, input.item);
   if (input.form) takeForm(arena, input.form);
+  if (input.ultimate) requestUltimate(arena);
 
   const { player } = arena;
   wear(arena, player, arena.target, dt);
@@ -1016,6 +1027,9 @@ export function stepArena(arena: Arena, input: Input, dt: number): void {
   } else if (arena.dash) {
     if (walkFactor(player)) rush(arena, 'player', dt);
     else arena.dash = null;
+  } else if (charging(arena, player)) {
+    // Preparando a ultimate: anda devagar e não ataca.
+    walk(arena, input, dt, CASTING_PACE);
   } else if (arena.casting) {
     // Preparando um golpe forte: anda devagar e ainda pode virar para mirar.
     walk(arena, input, dt, CASTING_PACE);
@@ -1046,6 +1060,7 @@ export function stepArena(arena: Arena, input: Input, dt: number): void {
   follow(arena, dt);
   for (const foe of arena.foes) if (foe.state === 'active') against(arena, foe, () => rivalTurn(arena, dt));
   traps(arena, dt);
+  ultimatesTurn(arena, dt);
   bossTurn(arena, dt);
   ballTurn(arena, dt);
   foesTurn(arena, dt);

@@ -22,6 +22,8 @@ export type ControlScheme = {
   /** a esquiva vai para o ponteiro (e não para onde se anda) */ dodgeToMouse: boolean;
   ballKey: string;
   ballLabel: string;
+  ultimateKey: string;
+  ultimateLabel: string;
   /** a mira assistida vale neste esquema */ assist: boolean;
   /** linhas da lista de teclas: ação e tecla */ rows: readonly (readonly [string, string])[];
   help: string;
@@ -42,27 +44,27 @@ export const controlSchemes: readonly ControlScheme[] = [
     moveKeys: { '1': 0, '2': 1, '3': 2, '4': 3, j: 0, k: 1, l: 2, i: 3 }, mouseMoves: {}, moveLabels: ['1', '2', '3', '4'],
     directions: walkKeys, walkButton: null, stopKey: null,
     teamKeys: ['5', '6', '7', '8', '9', '0'], cycleKeys: { q: -1, e: 1 },
-    dodgeKeys: ['shift'], dodgeLabel: 'Shift', dodgeToMouse: false, ballKey: 'f', ballLabel: 'F', assist: false,
-    rows: [['Andar', 'WASD ou setas'], ['Mirar', 'Mouse'], ['Golpes 1 a 4', '1 a 4 (ou J, K, L, I)'], ['Esquivar', 'Shift'], ['Trocar de Pokémon', 'Q, E ou 5 a 0'], ['Lançar bola', 'F'], ...shared],
-    help: 'WASD ou setas andam; os golpes vão na direção do mouse; 1 a 4 atacam. Shift esquiva. Q e E (ou 5 a 0) trocam de Pokémon. V transforma.',
+    dodgeKeys: ['shift'], dodgeLabel: 'Shift', dodgeToMouse: false, ballKey: 'f', ballLabel: 'F', ultimateKey: 'r', ultimateLabel: 'R', assist: false,
+    rows: [['Andar', 'WASD ou setas'], ['Mirar', 'Mouse'], ['Golpes 1 a 4', '1 a 4 (ou J, K, L, I)'], ['Ultimate (Z-move / G-Max)', 'R'], ['Esquivar', 'Shift'], ['Trocar de Pokémon', 'Q, E ou 5 a 0'], ['Lançar bola', 'F'], ...shared],
+    help: 'WASD ou setas andam; os golpes vão na direção do mouse; 1 a 4 atacam. R solta a ultimate. Shift esquiva. Q e E (ou 5 a 0) trocam de Pokémon. V transforma.',
   },
   {
     id: 'mouse', label: 'Mouse ataca', description: 'WASD anda; os golpes principais saem nos botões do mouse.',
     moveKeys: { q: 2, e: 3 }, mouseMoves: { 0: 0, 2: 1 }, moveLabels: ['Clique esq.', 'Clique dir.', 'Q', 'E'],
     directions: walkKeys, walkButton: null, stopKey: null,
     teamKeys: numbers, cycleKeys: {},
-    dodgeKeys: [' ', 'shift'], dodgeLabel: 'Espaço', dodgeToMouse: false, ballKey: 'f', ballLabel: 'F', assist: true,
-    rows: [['Andar', 'WASD ou setas'], ['Mirar', 'Mouse'], ['Golpes 1 e 2', 'Botão esquerdo e direito'], ['Golpes 3 e 4', 'Q e E'], ['Esquivar', 'Espaço ou Shift'], ['Trocar de Pokémon', '1 a 6'], ['Lançar bola', 'F'], ...shared],
-    help: 'WASD ou setas andam. Botão esquerdo e direito do mouse usam os golpes 1 e 2; Q e E, os golpes 3 e 4. Espaço esquiva. 1 a 6 trocam de Pokémon. V transforma.',
+    dodgeKeys: [' ', 'shift'], dodgeLabel: 'Espaço', dodgeToMouse: false, ballKey: 'f', ballLabel: 'F', ultimateKey: 'r', ultimateLabel: 'R', assist: true,
+    rows: [['Andar', 'WASD ou setas'], ['Mirar', 'Mouse'], ['Golpes 1 e 2', 'Botão esquerdo e direito'], ['Golpes 3 e 4', 'Q e E'], ['Ultimate (Z-move / G-Max)', 'R'], ['Esquivar', 'Espaço ou Shift'], ['Trocar de Pokémon', '1 a 6'], ['Lançar bola', 'F'], ...shared],
+    help: 'WASD ou setas andam. Botão esquerdo e direito do mouse usam os golpes 1 e 2; Q e E, os golpes 3 e 4; R, a ultimate. Espaço esquiva. 1 a 6 trocam de Pokémon. V transforma.',
   },
   {
     id: 'moba', label: 'MOBA', description: 'O botão direito anda e Q, W, E, R atacam, como no LoL.',
     moveKeys: { q: 0, w: 1, e: 2, r: 3 }, mouseMoves: {}, moveLabels: ['Q', 'W', 'E', 'R'],
     directions: {}, walkButton: 2, stopKey: 's',
     teamKeys: numbers, cycleKeys: {},
-    dodgeKeys: ['f'], dodgeLabel: 'F', dodgeToMouse: true, ballKey: ' ', ballLabel: 'Espaço', assist: true,
-    rows: [['Andar', 'Botão direito (segurar segue o mouse)'], ['Parar', 'S'], ['Golpes 1 a 4', 'Q, W, E, R'], ['Dash (na direção do mouse)', 'F'], ['Trocar de Pokémon', '1 a 6'], ['Lançar bola', 'Espaço'], ...shared],
-    help: 'Botão direito anda (segurar segue o mouse) e S para. Q, W, E, R atacam na direção do mouse. F dá o dash para o mouse. 1 a 6 trocam de Pokémon. V transforma.',
+    dodgeKeys: ['f'], dodgeLabel: 'F', dodgeToMouse: true, ballKey: ' ', ballLabel: 'Espaço', ultimateKey: 'd', ultimateLabel: 'D', assist: true,
+    rows: [['Andar', 'Botão direito (segurar segue o mouse)'], ['Parar', 'S'], ['Golpes 1 a 4', 'Q, W, E, R'], ['Ultimate (Z-move / G-Max)', 'D'], ['Dash (na direção do mouse)', 'F'], ['Trocar de Pokémon', '1 a 6'], ['Lançar bola', 'Espaço'], ...shared],
+    help: 'Botão direito anda (segurar segue o mouse) e S para. Q, W, E, R atacam na direção do mouse e D solta a ultimate. F dá o dash para o mouse. 1 a 6 trocam de Pokémon. V transforma.',
   },
 ];
 

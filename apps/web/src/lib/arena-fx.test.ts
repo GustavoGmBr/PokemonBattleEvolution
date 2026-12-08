@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { arenaMoves, newArena, STEP, stepArena } from '@pokesim-evolution/engine';
+import { arenaMoves, GMAX_MOVES, newArena, STEP, stepArena, ultimateLoadout, Z_MOVES } from '@pokesim-evolution/engine';
 import { arenaLooks, createArenaFx, styles } from './arena-fx';
+import { ultimateLooks } from './arena-fx/ultimates';
 
 type Entry = { name: string; type: string; category: 'physical' | 'special' | 'status'; power: number; displayName: string };
 const catalog = new Map((JSON.parse(readFileSync(new URL('../../../../packages/data/catalog/battle-moves.json', import.meta.url), 'utf8')) as Entry[])
@@ -32,6 +33,19 @@ test('toda animação desenha do preparo ao impacto sem erro nem número inváli
   }) as unknown as CanvasRenderingContext2D;
   const stats = { hp: 100, atk: 80, def: 80, spa: 80, spd: 80, spe: 80 };
   const fighter = { level: 50, types: ['normal'], stats, radius: 0.5, baseSpeed: 80 };
+  for (const def of [...Object.values(Z_MOVES), ...Object.values(GMAX_MOVES)]) {
+    const arena = newArena({ team: [{ setup: fighter, moves: [], ultimate: ultimateLoadout(def, 'z', [], stats) }], foes: [{ setup: fighter }], effectiveness: () => 1 });
+    const fx = createArenaFx();
+    const before = calls;
+    for (let i = 0; i < 170; i += 1) {
+      stepArena(arena, { dx: 0, dy: 0, slot: null, ultimate: i === 0 }, STEP);
+      for (const event of arena.events) fx.react(arena, event);
+      arena.events = [];
+      fx.drawGround(context, 48, arena);
+      fx.drawOver(context, 48, arena);
+    }
+    assert.ok(calls > before, def.id);
+  }
   for (const move of arenaMoves.values()) {
     const arena = newArena({ player: fighter, target: fighter, moves: [{ ...move, data: catalog.get(move.name)! }], effectiveness: () => 1 });
     arena.player.x = arena.target.x - 3;
@@ -47,4 +61,12 @@ test('toda animação desenha do preparo ao impacto sem erro nem número inváli
     }
     assert.ok(calls > before, move.name);
   }
+});
+
+test('cada Z-move e golpe G-Max tem a própria animação', () => {
+  const names = [...Object.values(Z_MOVES), ...Object.values(GMAX_MOVES)].map((one) => one.id);
+  assert.deepEqual([...new Set(names)].filter((name) => !ultimateLooks[name]), []);
+  assert.equal(Object.keys(ultimateLooks).length, 51);
+  // Nenhuma é a cópia de outra.
+  assert.equal(new Set(Object.values(ultimateLooks).map((look) => JSON.stringify(look))).size, 51);
 });

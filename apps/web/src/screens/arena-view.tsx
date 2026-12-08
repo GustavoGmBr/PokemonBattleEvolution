@@ -1,7 +1,7 @@
 // A arena em tela: o campo, a equipe, os golpes, as bolas e os itens. A arena de teste e as lutas do jogo usam a mesma.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  advance, ARENA, arenaMoves, autoCommand, newPilot, badgesOf, blocked, canUse, formsReady, cooldownFor, DODGE_COOLDOWN, ITEMS, newClock, stepArena, STEP,
+  advance, ARENA, arenaMoves, autoCommand, newPilot, badgesOf, blocked, canUse, formsReady, cooldownFor, currentUltimate, ultimateReady, DODGE_COOLDOWN, ITEMS, newClock, stepArena, STEP,
   type Arena, type Fighter, type Foe, type HazardKind, type ItemId, type ItemShortcut,
 } from '@pokesim-evolution/engine';
 import { battleMoves } from '@pokesim-evolution/data/battle-data';
@@ -29,6 +29,9 @@ export type ArenaScene = {
   intro?: { trainerUrl: string; trainerName: string } | null;
   /** só mostrando a animação de um golpe */
   demo?: boolean;
+  /** demonstração de ultimate (e a forma Gigantamax a assumir antes) */
+  demoUltimate?: boolean;
+  demoForm?: string;
 };
 export type BallOption = { id: string; label: string; count?: number };
 
@@ -138,6 +141,9 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
   const queuedSwap = useRef<number | null>(null);
   const queuedBall = useRef<string | null>(null);
   const queuedDodge = useRef(false);
+  const queuedUltimate = useRef(false);
+  const ultimateButton = useRef<HTMLButtonElement>(null);
+  const [ultimate, setUltimate] = useState<{ name: string; label: string; type: string; kind: 'z' | 'gmax' } | null>(null);
   const queuedItem = useRef<ItemId | ItemShortcut | null>(null);
   const itemButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const dodgeButton = useRef<HTMLButtonElement>(null);
@@ -214,7 +220,15 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     queuedDodge.current = false;
     queuedItem.current = null;
     aiming.current = null;
-    if (demo) { stageDemo(arena); queued.current = 0; }
+    queuedUltimate.current = false;
+    if (demo) {
+      // A ultimate mira sozinha: de longe dá para ver o caminho dela.
+      if (scene.demoUltimate) { arena.player.x = arena.target.x - 7; queuedUltimate.current = true; }
+      else { stageDemo(arena); queued.current = 0; }
+      if (scene.demoForm) queuedForm.current = scene.demoForm;
+    }
+    let shownUltimate = '';
+    setUltimate(null);
 
     const observer = new ResizeObserver(() => {
       const ratio = window.devicePixelRatio || 1;
@@ -240,6 +254,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       if (use.dodgeKeys.includes(key)) { event.preventDefault(); if (!event.repeat) queuedDodge.current = true; return; }
       if (key === use.ballKey) { event.preventDefault(); if (!event.repeat) throwRef.current(); return; }
       if (key === use.stopKey) { goal = null; following = false; return; }
+      if (key === use.ultimateKey && currentUltimate(arena)) { event.preventDefault(); if (!event.repeat) queuedUltimate.current = true; return; }
       if (key === 'r') { restartRef.current?.(); return; }
       if (key === 'escape') { aiming.current = null; return; }
       const position = use.teamKeys.indexOf(key);
@@ -365,6 +380,9 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       queuedItem.current = null;
       const form = queuedForm.current;
       queuedForm.current = null;
+      // Na demonstração G-Max a ultimate espera a transformação do passo anterior.
+      const special = queuedUltimate.current && !form;
+      if (!form) queuedUltimate.current = false;
       // No auto battle a IA completa o que o jogador não estiver comandando: as teclas têm a vez.
       const bot = autoRef.current && !demo ? autoCommand(arena, pilot, dt) : null;
       const walking = dx !== 0 || dy !== 0;
@@ -378,6 +396,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         dodgeTo: point ? [point.x - arena.player.x, point.y - arena.player.y] : null,
         slot: slot ?? (bot && aiming.current === null ? bot.slot : null),
         swap: swap ?? bot?.swap, ball: throwing, dodge: dodge || bot?.dodge, item: item ?? bot?.item, form: form ?? bot?.form,
+        ultimate: special || bot?.ultimate,
       }, dt);
       // Clicou onde não dá para chegar: desiste em vez de ficar empurrando o obstáculo.
       stuck = goal && !following && Math.hypot(arena.player.x - before.x, arena.player.y - before.y) < 0.005 ? stuck + dt : 0;
@@ -718,6 +737,21 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         if (clockText && clockText.textContent !== text) clockText.textContent = text;
         if (button) button.dataset.ready = String(ready(slot) && !arena.switching && !blocked(arena.player, move.data));
       });
+      const special = currentUltimate(arena);
+      const specialKey = special?.name ?? '';
+      if (specialKey !== shownUltimate) {
+        shownUltimate = specialKey;
+        setUltimate(special && { name: special.name, label: special.data.displayName, type: special.data.type, kind: special.ultimate!.kind });
+      }
+      const specialButton = ultimateButton.current;
+      if (special && specialButton) {
+        const left = Math.max(arena.cooldowns.moves[special.name] ?? 0, 0);
+        specialButton.style.setProperty('--left', String(left / special.cooldown));
+        const text = left > 0 ? `⏱ ${seconds(left)} / ${seconds(special.cooldown)}` : `⏱ ${seconds(special.cooldown)}`;
+        const clockText = specialButton.querySelector('[data-cd]');
+        if (clockText && clockText.textContent !== text) clockText.textContent = text;
+        specialButton.dataset.ready = String(ultimateReady(arena));
+      }
       const dodging = dodgeButton.current;
       if (dodging) {
         dodging.dataset.ready = String(arena.dodgeWait <= 0);
@@ -828,6 +862,16 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
                 </button>
               );
             })}
+            {ultimate && (
+              <button type="button" className="rt-ultimate" ref={ultimateButton}
+                style={{ ['--type' as string]: palettes[ultimate.type as keyof typeof palettes].mid }}
+                onClick={(event) => { queuedUltimate.current = true; event.currentTarget.blur(); }}>
+                <kbd>{scheme.ultimateLabel}</kbd>
+                <strong>{ultimate.label}</strong>
+                <span>{ultimate.kind === 'gmax' ? 'G-Max' : 'Z-move'} · {TYPE_LABELS[ultimate.type as keyof typeof TYPE_LABELS]}</span>
+                <span className="rt-info"><em data-cd /></span>
+              </button>
+            )}
           </div>
           <div className="rt-balls">
             <button type="button" className="rt-dodge" ref={dodgeButton} onClick={(event) => { queuedDodge.current = true; event.currentTarget.blur(); }} />

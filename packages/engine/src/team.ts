@@ -15,12 +15,14 @@ export type Member = {
   body: Fighter; moves: readonly Loadout[]; cooldowns: Cooldowns;
   /** formas liberadas; `transformed` diz que já gastou a vez, `normal` guarda como era enquanto está transformado */
   forms: readonly FormSetup[]; transformed: boolean;
+  /** Z-move liberado e, enquanto está Gigantamax, o golpe G-Max (que toma o lugar dele) */
+  ultimate?: Loadout; gmax: Loadout | null;
   normal: { kind: FormKind; shape: Pick<Fighter, 'types' | 'stats' | 'baseSpeed' | 'radius' | 'look' | 'name' | 'maxHp'> } | null;
 };
 export type Switching = { to: number; left: number; total: number; /** o atual caiu */ forced: boolean };
 
-export const newMember = (setup: FighterSetup, moves: readonly Loadout[], x: number, y: number, forms: readonly FormSetup[] = []): Member => (
-  { body: newFighter(setup, x, y, 2), moves, cooldowns: newCooldowns(), forms, transformed: false, normal: null }
+export const newMember = (setup: FighterSetup, moves: readonly Loadout[], x: number, y: number, forms: readonly FormSetup[] = [], ultimate?: Loadout): Member => (
+  { body: newFighter(setup, x, y, 2), moves, cooldowns: newCooldowns(), forms, transformed: false, normal: null, ultimate, gmax: null }
 );
 
 /** O jogador pediu para trocar para a posição `to` da equipe. */

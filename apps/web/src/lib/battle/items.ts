@@ -62,7 +62,7 @@ export function applyStatusCure(item: string, status: StatusKind | null, confuse
 }
 
 /** Itens da loja: categorias à venda e limite por item. */
-export const SHOP_CATEGORIES = ['captura', 'cura', 'evolucao', 'mega', 'primal', 'ivs', 'buff'] as const;
+export const SHOP_CATEGORIES = ['captura', 'cura', 'evolucao', 'mega', 'primal', 'z', 'ivs', 'buff'] as const;
 export const MAX_STACK = 99;
 /** Amuletos e afins: só um por jogador. */
 export const UNIQUE_ITEMS: ReadonlySet<string> = new Set(['shiny-charm', 'shadow-charm', 'catching-charm', 'amulet-coin', 'lucky-egg', 'horde-charm']);

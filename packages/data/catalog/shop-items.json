@@ -1181,5 +1181,131 @@
   "category": "buff",
   "description": "Libera as hordas nos Selvagens: 10% dos Pokémon que aparecem vêm em grupo de 2 ou 3, todos da mesma espécie. Cada geração concluída soma 5% à chance (até 55%) e, a cada 3 gerações, cabe mais um Pokémon na horda (até 5). O brilho de cada um aparece no mapa; os IVs só são revelados ao clicar no Pokémon na batalha. Enquanto estiver na mochila.",
   "price": 35000
+ },
+ {
+  "name": "normalium-z",
+  "displayName": "Normalium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Breakneck Blitz em um Pokémon do tipo Normal. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "fightinium-z",
+  "displayName": "Fightinium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move All-Out Pummeling em um Pokémon do tipo Lutador. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "flyinium-z",
+  "displayName": "Flyinium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Supersonic Skystrike em um Pokémon do tipo Voador. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "poisonium-z",
+  "displayName": "Poisonium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Acid Downpour em um Pokémon do tipo Veneno. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "groundium-z",
+  "displayName": "Groundium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Tectonic Rage em um Pokémon do tipo Terra. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "rockium-z",
+  "displayName": "Rockium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Continental Crush em um Pokémon do tipo Pedra. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "buginium-z",
+  "displayName": "Buginium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Savage Spin-Out em um Pokémon do tipo Inseto. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "ghostium-z",
+  "displayName": "Ghostium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Never-Ending Nightmare em um Pokémon do tipo Fantasma. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "steelium-z",
+  "displayName": "Steelium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Corkscrew Crash em um Pokémon do tipo Aço. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "firium-z",
+  "displayName": "Firium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Inferno Overdrive em um Pokémon do tipo Fogo. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "waterium-z",
+  "displayName": "Waterium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Hydro Vortex em um Pokémon do tipo Água. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "grassium-z",
+  "displayName": "Grassium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Bloom Doom em um Pokémon do tipo Planta. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "electrium-z",
+  "displayName": "Electrium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Gigavolt Havoc em um Pokémon do tipo Elétrico. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "psychium-z",
+  "displayName": "Psychium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Shattered Psyche em um Pokémon do tipo Psíquico. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "icium-z",
+  "displayName": "Icium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Subzero Slammer em um Pokémon do tipo Gelo. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "dragonium-z",
+  "displayName": "Dragonium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Devastating Drake em um Pokémon do tipo Dragão. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "darkinium-z",
+  "displayName": "Darkinium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Black Hole Eclipse em um Pokémon do tipo Sombrio. Consumido ao usar.",
+  "price": 75000
+ },
+ {
+  "name": "fairium-z",
+  "displayName": "Fairium Z",
+  "category": "z",
+  "description": "Cristal Z: libera o Z-move Twinkle Tackle em um Pokémon do tipo Fada. Consumido ao usar.",
+  "price": 75000
  }
 ]

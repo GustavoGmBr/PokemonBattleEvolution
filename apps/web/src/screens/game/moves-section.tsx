@@ -5,6 +5,7 @@ import { loadTmMoves } from '@pokesim-evolution/data/battle-tms';
 import { Button } from '@/components/ui/button';
 import { onCollection, type ChangeGame, type GameState } from '@/lib/game-state';
 import type { OwnedPokemon } from '@/lib/pokemon-collection';
+import { Z_MOVES } from '@pokesim-evolution/engine';
 import { schemeOf } from '@/lib/battle-controls';
 import { useSettings } from '@/lib/settings';
 import {
@@ -181,6 +182,9 @@ export function MovesSection({ pokemon, state, change }: { pokemon: OwnedPokemon
       {placing && slotPicker((slot) => teach(placing, slot), `Onde guardar ${battleMoves.get(placing)?.displayName ?? placing}?`)}
 
       <p className="text-xs text-muted-foreground">Os golpes seguem a ordem das vagas acima. O controle da batalha se escolhe em Opções → Controles.</p>
+      <p className="text-sm">
+        <strong>Z-move:</strong> {pokemon.zMoves?.length ? pokemon.zMoves.map((type) => Z_MOVES[type]?.label ?? type).join(', ') : 'nenhum liberado (use um cristal Z do tipo dele)'}
+      </p>
 
       {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
     </section>

@@ -1,4 +1,5 @@
 // Auto battle: a cabeça do inimigo emprestada ao jogador. Só decide os comandos; a arena executa como se fossem teclas.
+import { ULTIMATE_IMPACT, ultimateReady } from './ultimates.ts';
 import { canUse } from './cooldowns.ts';
 import { footwork, leadAim, worth } from './ai.ts';
 import { against, ARENA, covers, type Arena, type Input, type Loadout } from './arena.ts';
@@ -188,5 +189,8 @@ export function autoCommand(arena: Arena, pilot: Pilot, dt: number): AutoCommand
     command.pointer = [player.x + aim[0] * 5, player.y + aim[1] * 5];
   });
   pilot.last = [player.x, player.y];
+  // Ultimate: solta a própria quando pode e dá o dash na hora de escapar da do inimigo.
+  command.ultimate = ultimateReady(arena);
+  if (arena.dodgeWait <= 0 && arena.ultimates.some((cast) => cast.by === 'target' && !cast.landed && ULTIMATE_IMPACT - cast.age <= 0.3)) command.dodge = true;
   return command;
 }

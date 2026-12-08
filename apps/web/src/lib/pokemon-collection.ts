@@ -44,6 +44,8 @@ export type OwnedPokemon = {
   form?: string;
   /** Mega, Primal e G-Max liberadas com a pedra, para ativar na batalha. */
   unlocked?: string[];
+  /** Tipos dos Z-moves liberados com cristal. */
+  zMoves?: string[];
   /** HP restante após uma batalha; ausente em saves antigos significa HP cheio. */
   hp?: number;
   status?: 'burn' | 'poison' | 'paralysis' | 'sleep' | 'freeze' | null;
@@ -122,6 +124,7 @@ export function readPokemon(value: unknown): OwnedPokemon | null {
     ivs: readIvs(ivs, uid),
     favorite: favorite === true,
     ...readForms(value.form, value.unlocked),
+    ...(readNames(value.zMoves, 18)?.length ? { zMoves: readNames(value.zMoves, 18) } : {}),
     ...(typeof value.exp === 'number' && Number.isSafeInteger(value.exp) && value.exp >= 0 ? { exp: value.exp } : {}),
     ...(readNames(value.moves, 4) ? { moves: readNames(value.moves, 4) } : {}),
     ...(readNames(value.pendingMoves, 20)?.length ? { pendingMoves: readNames(value.pendingMoves, 20) } : {}),

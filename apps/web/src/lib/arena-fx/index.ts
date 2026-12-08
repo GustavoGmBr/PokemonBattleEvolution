@@ -21,6 +21,7 @@ import { poisonLooks } from './poison';
 import { psychicLooks } from './psychic';
 import { rockLooks } from './rock';
 import { drawRange } from './range';
+import { drawUltimateGround, drawUltimateOver } from './ultimates';
 import { steelLooks } from './steel';
 import { waterLooks } from './water';
 import type { Impact, Look } from './types';
@@ -54,7 +55,7 @@ export const arenaLooks: Record<string, Look> = {
  * Tamanho dos efeitos. `zoom` amplia o desenho inteiro em torno de um ponto; em cones e áreas só as partículas crescem,
  * para o desenho não passar do alcance real. Aumente aqui para efeitos maiores.
  */
-const SIZE = { projectile: 1.8, melee: 1.7, impact: 1.8, dash: 1.6, self: 1.4, particles: 1.8, lines: 1.4 };
+const SIZE = { projectile: 1.8, melee: 1.7, impact: 1.8, dash: 1.6, self: 1.4, particles: 1.8, lines: 1.4, ultimate: 1.7 };
 
 function fireName(name: string): FireMoveName | undefined {
   return Object.hasOwn(fireLooks, name) ? name as FireMoveName : undefined;
@@ -1130,6 +1131,8 @@ export function createArenaFx(): ArenaFx {
   return {
     react(arena, event) {
       if (event.kind === 'note' || event.kind === 'strike') return;
+      // Z-move e G-Max têm o desenho próprio; aqui só o tremor do impacto.
+      if (event.move.ultimate) { quake = 0.5; strength = 0.3; return; }
       const { look, pal } = lookOf(event.move);
       const { name, shape } = event.move;
       const fire = fireName(name);
@@ -1184,6 +1187,7 @@ export function createArenaFx(): ArenaFx {
       for (const effect of effects) {
         if (effect.ground) effect.ground(brush(g, tile, effect.pal), clamp(effect.age / effect.life));
       }
+      drawUltimateGround(g, tile, arena, (pal) => brush(g, tile, pal));
       // Enquanto prepara o golpe, o chão mostra onde ele vai pegar.
       if (arena.casting) drawRange(g, tile, arena, arena.casting.slot);
     },
@@ -1233,6 +1237,7 @@ export function createArenaFx(): ArenaFx {
           if (fire) drawFireSignature(fire, b, shot.x, shot.y - LIFT, angle, traveled, 0, time);
         });
       }
+      drawUltimateOver(g, tile, arena, (pal) => brush(g, tile, pal, SIZE.ultimate, SIZE.lines));
     },
     shake() {
       if (!quake) return [0, 0];

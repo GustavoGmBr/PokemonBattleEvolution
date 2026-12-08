@@ -1,9 +1,9 @@
 // Mega, Primal e Gigantamax na arena: uma vez por Pokémon; a Mega dura até ele cair, o G-Max também acaba quando sai de campo.
-import { HP_SCALE, note, revert, type Arena, type Fighter, type FighterSetup } from './arena.ts';
+import { HP_SCALE, note, revert, type Arena, type Fighter, type FighterSetup, type Loadout } from './arena.ts';
 import type { Member } from './team.ts';
 
 export type FormKind = 'mega' | 'primal' | 'gmax';
-export type FormSetup = { name: string; label: string; kind: FormKind; setup: FighterSetup };
+export type FormSetup = { name: string; label: string; kind: FormKind; setup: FighterSetup; /** golpe G-Max */ ultimate?: Loadout };
 
 const look = ({ types, stats, baseSpeed, radius, look: sprite, name, maxHp }: Fighter) =>
   ({ types, stats, baseSpeed, radius, look: sprite, name, maxHp });
@@ -28,6 +28,7 @@ export function takeForm(arena: Arena, name: string) {
   const body = arena.player;
   revert(arena, body);
   member.transformed = true;
+  member.gmax = form.ultimate ?? null;
   member.normal = { kind: form.kind, shape: look(body) };
   const { setup } = form;
   const old = body.name;
@@ -43,4 +44,5 @@ export function dropForm(member: Member) {
   if (!member.normal) return;
   wearShape(member.body, member.normal.shape);
   member.normal = null;
+  member.gmax = null;
 }
