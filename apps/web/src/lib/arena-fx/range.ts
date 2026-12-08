@@ -1,22 +1,15 @@
 // Prévia do alcance: o desenho segue as mesmas medidas que o motor usa para acertar.
-import { aimOf, coveredFoes, type Arena } from '@pokesim-evolution/engine';
+import { aimOf, coveredFoes, type Arena, type Fighter, type MoveShape } from '@pokesim-evolution/engine';
 
 const TAU = Math.PI * 2;
 
-/** Mostra no chão onde o golpe do `slot` pega; fica amarelo quando o alvo está dentro. */
-export function drawRange(g: CanvasRenderingContext2D, tile: number, arena: Arena, slot: number) {
-  const { player } = arena;
-  const { shape } = arena.moves[slot]!;
-  const [fx, fy] = aimOf(arena, slot);
+export function drawFootprint(g: CanvasRenderingContext2D, tile: number, player: Fighter, shape: MoveShape,
+  [fx, fy]: readonly [number, number], color: string, progress = 0) {
   const angle = Math.atan2(fy, fx);
-  const covered = coveredFoes(arena, slot);
-  const hits = covered.length > 0;
-  const color = hits ? '#ffd23f' : '#ffffff';
-
   const paint = (path: () => void, fill = 0.22) => {
     g.beginPath();
     path();
-    g.globalAlpha = fill;
+    g.globalAlpha = fill * (0.7 + progress * 0.8);
     g.fill();
     g.globalAlpha = 0.9;
     g.stroke();
@@ -54,12 +47,24 @@ export function drawRange(g: CanvasRenderingContext2D, tile: number, arena: Aren
   } else if (shape.kind === 'area') paint(() => circle(player.x, player.y, shape.radius));
   else paint(() => circle(player.x, player.y, player.radius + 0.3));
 
-  if (hits) {
+  g.restore();
+}
+
+export function drawRange(g: CanvasRenderingContext2D, tile: number, arena: Arena, slot: number, offset = 0) {
+  const move = arena.moves[slot]!;
+  const covered = coveredFoes(arena, slot);
+  const color = covered.length ? '#ffd23f' : '#ffffff';
+  const progress = arena.casting && move.windup > 0 ? Math.max(0, Math.min(1, 1 - (arena.casting.left - offset) / move.windup)) : 0;
+  drawFootprint(g, tile, arena.player, move.shape, aimOf(arena, slot), color, progress);
+  g.save();
+  g.strokeStyle = color;
+  g.lineWidth = tile * 0.07;
+  if (covered.length) {
     g.setLineDash([]);
     g.globalAlpha = 1;
     for (const { body } of covered) {
       g.beginPath();
-      circle(body.x, body.y, body.radius + 0.15);
+      g.arc(body.x * tile, body.y * tile, (body.radius + 0.15) * tile, 0, TAU);
       g.stroke();
     }
   }

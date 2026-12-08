@@ -28,7 +28,7 @@ import type { Impact, Look } from './types';
 
 export type { Look } from './types';
 export { styles } from './types';
-export { drawRange } from './range';
+export { drawRange, drawFootprint } from './range';
 
 export const arenaLooks: Record<string, Look> = {
   ...fireLooks,
@@ -1104,9 +1104,9 @@ export type ArenaFx = {
   react: (arena: Arena, event: ArenaEvent) => void;
   update: (dt: number) => void;
   /** desenhos no chão, antes dos Pokémon */
-  drawGround: (g: CanvasRenderingContext2D, tile: number, arena: Arena) => void;
+  drawGround: (g: CanvasRenderingContext2D, tile: number, arena: Arena, offset?: number) => void;
   /** desenhos por cima dos Pokémon */
-  drawOver: (g: CanvasRenderingContext2D, tile: number, arena: Arena) => void;
+  drawOver: (g: CanvasRenderingContext2D, tile: number, arena: Arena, offset?: number) => void;
   shake: () => readonly [number, number];
 };
 
@@ -1118,12 +1118,12 @@ export function lookOf(move: Loadout): { look: Look; pal: Palette } {
 
 export function createArenaFx(): ArenaFx {
   let effects: Effect[] = [];
-  let time = 0;
+  let elapsed = 0;
   let quake = 0;
   let strength = 0;
 
-  const paint = (g: CanvasRenderingContext2D, tile: number, effect: Effect) => {
-    const t = clamp(effect.age / effect.life);
+  const paint = (g: CanvasRenderingContext2D, tile: number, effect: Effect, offset: number) => {
+    const t = clamp((effect.age + offset) / effect.life);
     if (!effect.zoom) effect.draw(brush(g, tile, effect.pal, SIZE.particles, SIZE.lines), t);
     else zoomed(g, tile, ...effect.zoom, () => effect.draw(brush(g, tile, effect.pal), t));
   };
@@ -1152,7 +1152,7 @@ export function createArenaFx(): ArenaFx {
           const redraw = fire === 'inferno' || fire === 'lava-plume' || fire === 'burn-up';
           const draw = fire ? (b: Brush, t: number) => {
             if (!redraw) built.draw(b, t);
-            drawFireSignature(fire, b, event.x, originY, event.angle, extent, t, time);
+            drawFireSignature(fire, b, event.x, originY, event.angle, extent, t, elapsed);
           } : built.draw;
           effects.push({ ...built, draw, age: 0, look, pal, zoom, ground });
         }
@@ -1178,20 +1178,21 @@ export function createArenaFx(): ArenaFx {
       }
     },
     update(dt) {
-      time += dt;
+      elapsed += dt;
       quake = Math.max(0, quake - dt);
       for (const effect of effects) effect.age += dt;
       effects = effects.filter((effect) => effect.age < effect.life);
     },
-    drawGround(g, tile, arena) {
+    drawGround(g, tile, arena, offset = 0) {
       for (const effect of effects) {
-        if (effect.ground) effect.ground(brush(g, tile, effect.pal), clamp(effect.age / effect.life));
+        if (effect.ground) effect.ground(brush(g, tile, effect.pal), clamp((effect.age + offset) / effect.life));
       }
       drawUltimateGround(g, tile, arena, (pal) => brush(g, tile, pal));
       // Enquanto prepara o golpe, o chão mostra onde ele vai pegar.
-      if (arena.casting) drawRange(g, tile, arena, arena.casting.slot);
+      if (arena.casting) drawRange(g, tile, arena, arena.casting.slot, offset);
     },
-    drawOver(g, tile, arena) {
+    drawOver(g, tile, arena, offset = 0) {
+      const time = Math.max(0, elapsed + offset);
       if (arena.casting) {
         const { look, pal } = lookOf(arena.moves[arena.casting.slot]!);
         const b = brush(g, tile, pal, SIZE.particles);
@@ -1218,7 +1219,7 @@ export function createArenaFx(): ArenaFx {
           if (fire) drawFireSignature(fire, b, x, y - LIFT, angle, traveled, 0, time);
         });
       }
-      for (const effect of effects) paint(g, tile, effect);
+      for (const effect of effects) paint(g, tile, effect, offset);
       for (const shot of arena.projectiles) {
         if (shot.delay > 1e-9) continue;
         const { look, pal } = lookOf(shot.move);
@@ -1242,7 +1243,7 @@ export function createArenaFx(): ArenaFx {
     shake() {
       if (!quake) return [0, 0];
       const k = (quake / 0.35) * strength;
-      return [Math.sin(time * 90) * k, Math.cos(time * 71) * k];
+      return [Math.sin(elapsed * 90) * k, Math.cos(elapsed * 71) * k];
     },
   };
 }

@@ -58,11 +58,19 @@ function pickFoe(arena: Arena): Foe | undefined {
 /** Perigo avisado: para onde sair e se está em cima da hora. */
 function danger(arena: Arena): { away: Direction; urgent: boolean } | null {
   const { player } = arena;
+  let soonest = Infinity;
+  let escape: Direction | null = null;
+  function consider(time: number, direction: Direction) {
+    if (time < soonest) {
+      soonest = time;
+      escape = direction;
+    }
+  }
   for (const strike of arena.strikes) {
     const gap = Math.hypot(player.x - strike.x, player.y - strike.y);
     if (gap > strike.radius + player.radius * 0.3 + 0.2) continue;
     const away: Direction = gap > 0.05 ? toward(strike, player) : toward(strike, { x: ARENA.width / 2, y: ARENA.height / 2 });
-    return { away, urgent: strike.left <= DODGE_AT };
+    consider(strike.left, away[0] || away[1] ? away : [1, 0]);
   }
   const aside = (dx: number, dy: number, from: { x: number; y: number }): Direction => {
     // Sai para o lado em que já está; perto da parede, para o lado do meio do campo.
@@ -78,7 +86,7 @@ function danger(arena: Arena): { away: Direction; urgent: boolean } | null {
     const ahead = (player.x - shot.x) * shot.dx + (player.y - shot.y) * shot.dy;
     const off = Math.abs((player.x - shot.x) * shot.dy - (player.y - shot.y) * shot.dx);
     if (ahead <= 0 || ahead > Math.min(shot.left + 1, 6) || off > player.radius + 0.5 + shot.splash) continue;
-    return { away: aside(shot.dx, shot.dy, shot), urgent: ahead / shot.speed <= DODGE_AT };
+    consider(Math.max(0, ahead - player.radius - 0.25) / shot.speed, aside(shot.dx, shot.dy, shot));
   }
   for (const foe of standing(arena)) {
     const casting = foe.mind.casting;
@@ -87,9 +95,9 @@ function danger(arena: Arena): { away: Direction; urgent: boolean } | null {
     against(arena, foe, () => { hits = covers(arena, 'target', casting.move, [casting.dx, casting.dy]); });
     if (!hits) continue;
     const away = casting.move.shape.kind === 'area' ? toward(foe.body, player) : aside(casting.dx, casting.dy, foe.body);
-    return { away, urgent: casting.left <= DODGE_AT };
+    consider(casting.left, away);
   }
-  return null;
+  return escape ? { away: escape, urgent: soonest <= DODGE_AT } : null;
 }
 
 /** O melhor golpe pronto que pega agora, e a direção dele. */

@@ -1,9 +1,7 @@
-## Pokémon Evolution Battle 0.1.0
+## Pokémon Evolution Battle 0.1.3
 
-Primeira versão pública. Parte do Pokémon Simulator Evolution 1.15.4.
+Melhorias no combate em tempo real.
 
-- **Combate em tempo real:** você controla o Pokémon e mira os golpes, com animações próprias para os 18 tipos, obstáculos no cenário, esquiva e auto battle.
-- **Todas as lutas na arena:** selvagens, hordas, treinadores, ginásios, chefes e Torre, com Megas e G-Max.
-- **Níveis além de 100:** o seu teto é o nível do próximo líder. Kanto vai até 100, as outras regiões chegam a 200 e o Novo Jogo+ não tem limite.
-- **Mercado:** Shiny e Shadow raros, com preços altos.
-- **Tamanho dos Pokémon:** segue a altura da Pokédex.
+- A IA prioriza ameaças pelo tempo previsto até o impacto e escolhe a esquiva conforme a trajetória dos projéteis.
+- Animações de preparo, projéteis e impactos acompanham o intervalo entre os passos da simulação.
+- As áreas de ataque exibem faixas de alcance e raios de explosão, com intensidade progressiva durante o preparo.

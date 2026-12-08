@@ -110,26 +110,32 @@ export function choose(arena: Arena, covers: (move: Loadout, aim: readonly [numb
 /** Direção para sair da frente do que vem vindo, ou nada. */
 export function threat(arena: Arena, reaches: boolean): readonly [number, number] | null {
   const { target: me, player: foe } = arena;
-  const side = (dx: number, dy: number): readonly [number, number] => {
+  const side = (dx: number, dy: number, origin = { x: foe.x, y: foe.y }): readonly [number, number] => {
     // Sai para o lado em que já está em relação à linha do golpe.
-    const cross = (me.x - foe.x) * dy - (me.y - foe.y) * dx;
+    const cross = (me.x - origin.x) * dy - (me.y - origin.y) * dx;
     const sign = Math.abs(cross) < 0.05 ? arena.rival.side : Math.sign(cross);
     return [dy * sign, -dx * sign];
   };
+  let soonest = Infinity;
+  let evade: readonly [number, number] | null = null;
   for (const shot of arena.projectiles) {
-    if (shot.by !== 'player') continue;
+    if (shot.by !== 'player' || shot.delay > 0) continue;
     const ahead = (me.x - shot.x) * shot.dx + (me.y - shot.y) * shot.dy;
     const aside = Math.abs((me.x - shot.x) * shot.dy - (me.y - shot.y) * shot.dx);
-    if (ahead > 0 && ahead < Math.min(shot.left + 1, 6) && aside < me.radius + 0.6 + shot.splash) return side(shot.dx, shot.dy);
+    const time = ahead / shot.speed;
+    if (ahead > 0 && ahead < Math.min(shot.left + 1, 6) && aside < me.radius + 0.6 + shot.splash && time < soonest) {
+      soonest = time;
+      evade = side(shot.dx, shot.dy, shot);
+    }
   }
-  if (arena.casting && reaches) {
+  if (arena.casting && reaches && arena.casting.left < soonest) {
     const gap = Math.hypot(me.x - foe.x, me.y - foe.y) || 1;
     const away: [number, number] = [(me.x - foe.x) / gap, (me.y - foe.y) / gap];
     const { shape } = arena.moves[arena.casting.slot]!;
     // De área se foge para longe; do resto, para o lado.
     return shape.kind === 'area' ? away : side(away[0], away[1]);
   }
-  return null;
+  return evade;
 }
 
 /** Para onde andar enquanto não ataca: chegar perto, manter distância ou rodear. */

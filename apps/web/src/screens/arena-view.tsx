@@ -8,7 +8,7 @@ import { battleMoves } from '@pokesim-evolution/data/battle-data';
 import { effectivenessLabel, TYPE_LABELS } from '@/lib/battle/typechart';
 import { sheetPath } from '@/lib/form-sheet-path';
 import { sheetRow, sheetRowsOf, spriteFit } from '@/lib/sprite-fit';
-import { createArenaFx, drawRange, LIFT } from '@/lib/arena-fx';
+import { createArenaFx, drawFootprint, drawRange, LIFT } from '@/lib/arena-fx';
 import { BLAST_TIME, drawBall, drawBlasts, drawBoard, drawDowned, drawStrikes, hidden, type Blast } from '@/lib/arena-draw';
 import { drawTransform, INTRO_TIME } from '@/lib/arena-intro';
 import { palettes } from '@/lib/battle-fx/glyphs';
@@ -599,33 +599,11 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     }
 
     /** Aviso de onde o golpe de um inimigo vai pegar. */
-    function drawWarning({ mind, body: from }: Foe) {
+    function drawWarning({ mind, body: from }: Foe, offset: number) {
       const { casting } = mind;
       if (!casting) return;
-      const { shape } = casting.move;
-      const angle = Math.atan2(casting.dy, casting.dx);
-      context.strokeStyle = '#ef4444';
-      context.fillStyle = 'rgba(239, 68, 68, .18)';
-      context.lineWidth = tile * 0.08;
-      context.beginPath();
-      if (shape.kind === 'cone') {
-        context.moveTo(from.x * tile, from.y * tile);
-        const half = (shape.angle * Math.PI) / 360;
-        context.arc(from.x * tile, from.y * tile, shape.range * tile, angle - half, angle + half);
-        context.closePath();
-      } else if (shape.kind === 'projectile' || shape.kind === 'dash') {
-        const length = shape.kind === 'dash' ? shape.distance : shape.range;
-        context.save();
-        context.translate(from.x * tile, from.y * tile);
-        context.rotate(angle);
-        context.rect(0, -tile * 0.3, length * tile, tile * 0.6);
-        context.restore();
-      } else {
-        const radius = shape.kind === 'area' ? shape.radius : shape.kind === 'melee' ? shape.range + from.radius : from.radius + 0.3;
-        context.arc(from.x * tile, from.y * tile, radius * tile, 0, Math.PI * 2);
-      }
-      context.fill();
-      context.stroke();
+      const progress = casting.move.windup > 0 ? Math.max(0, Math.min(1, 1 - (casting.left - offset) / casting.move.windup)) : 1;
+      drawFootprint(context, tile, from, casting.move.shape, [casting.dx, casting.dy], '#ef4444', progress);
     }
 
     function drawCrosshair() {
@@ -646,7 +624,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       context.stroke();
     }
 
-    function draw() {
+    function draw(offset: number) {
       context.imageSmoothingEnabled = false;
       const [shakeX, shakeY] = fx.shake();
       context.save();
@@ -674,10 +652,10 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         context.lineWidth = tile * 0.07;
         context.stroke();
       }
-      fx.drawGround(context, tile, arena);
+      fx.drawGround(context, tile, arena, offset);
       if (aiming.current !== null && !arena.casting && arena.moves[aiming.current]) drawRange(context, tile, arena, aiming.current);
       const foes = onField();
-      for (const foe of foes) drawWarning(foe);
+      for (const foe of foes) drawWarning(foe, offset);
       for (const ghost of ghosts) {
         context.fillStyle = `rgba(190, 225, 255, ${0.5 * (1 - ghost.age / 0.25)})`;
         context.beginPath();
@@ -706,7 +684,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
           },
         });
       }
-      fx.drawOver(context, tile, arena);
+      fx.drawOver(context, tile, arena, offset);
       drawBlasts(context, tile, blasts);
       drawBall(context, tile, arena);
       drawCrosshair();
@@ -792,7 +770,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         body.x = from[0] + (x - from[0]) * share;
         body.y = from[1] + (y - from[1]) * share;
       }
-      draw();
+      draw((share - 1) * STEP);
       for (const [body, x, y] of moved) { body.x = x; body.y = y; }
     }
 
