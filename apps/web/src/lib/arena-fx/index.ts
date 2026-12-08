@@ -1116,7 +1116,8 @@ export function lookOf(move: Loadout): { look: Look; pal: Palette } {
   return { look, pal: look.palette ?? palettes[type] ?? palettes.normal };
 }
 
-export function createArenaFx(): ArenaFx {
+/** `ultimateTitle: false` quando a tela apresenta o nome da ultimate por conta própria. */
+export function createArenaFx({ ultimateTitle = true } = {}): ArenaFx {
   let effects: Effect[] = [];
   let elapsed = 0;
   let quake = 0;
@@ -1238,7 +1239,7 @@ export function createArenaFx(): ArenaFx {
           if (fire) drawFireSignature(fire, b, shot.x, shot.y - LIFT, angle, traveled, 0, time);
         });
       }
-      drawUltimateOver(g, tile, arena, (pal) => brush(g, tile, pal, SIZE.ultimate, SIZE.lines));
+      drawUltimateOver(g, tile, arena, (pal) => brush(g, tile, pal, SIZE.ultimate, SIZE.lines), ultimateTitle);
     },
     shake() {
       if (!quake) return [0, 0];

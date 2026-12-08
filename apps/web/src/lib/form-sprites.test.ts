@@ -19,12 +19,17 @@ test('as folhas das formas não se repetem e têm nome de arquivo válido', () =
   for (const file of files) assert.match(file, /^[A-Z0-9]+(_[A-Za-z0-9]+)*(_[a-z0-9]+(-[a-z0-9]+)*)?$/, file);
 });
 
-test('as folhas em alta resolução existem no pacote, em versão normal e brilhante', () => {
+test('as folhas das formas existem no pacote, em versão normal e brilhante', () => {
   const hd: string[] = read('./hd-form-sheets.json');
   const files = new Set(Object.values(sprites));
-  assert.equal(hd.length, 124);
-  for (const name of hd) {
-    assert.ok(files.has(name), name);
-    for (const folder of ['Pokemons', 'Shinys']) assert.ok(existsSync(new URL(`../../public/formas/${folder}/${name}.png`, import.meta.url)), `${folder}/${name}`);
+  const drawn: string[] = read('./drawn-form-sheets.json');
+  assert.equal(hd.length, 33);
+  assert.equal(drawn.length, 91);
+  assert.deepEqual(drawn.filter((name) => hd.includes(name)), []);
+  for (const [root, names] of [['formas', hd], ['overworld', drawn]] as const) {
+    for (const name of names) {
+      assert.ok(files.has(name), name);
+      for (const folder of ['Pokemons', 'Shinys']) assert.ok(existsSync(new URL(`../../public/${root}/${folder}/${name}.png`, import.meta.url)), `${folder}/${name}`);
+    }
   }
 });

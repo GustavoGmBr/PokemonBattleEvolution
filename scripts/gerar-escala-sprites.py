@@ -58,6 +58,7 @@ def main():
     heights = {entry['id']: entry['height'] for gen in range(1, 10) for entry in read(CATALOG / f'pokedex-gen-{gen}.json')}
     base = read(CATALOG / 'pokedex-index.json')
     hd = set(read(LIB / 'hd-form-sheets.json'))
+    drawn = set(read(LIB / 'drawn-form-sheets.json'))
     local_forms = read(LIB / 'form-sprites.json')
     forms = read(CATALOG / 'training.json')['forms']
     sizes = {entry['sprite']: visible_size(heights.get(entry['id'])) for entry in base if entry['sprite']}
@@ -69,7 +70,7 @@ def main():
 
     output = {}
     for name, size in sorted(sizes.items()):
-        folder = WEB / 'public/formas' if name in hd else None
+        folder = WEB / 'public/overworld' if name in drawn else WEB / 'public/formas' if name in hd else None
         a = poses((folder / 'Pokemons' if folder else NORMAL) / f'{name}.png')
         b = poses((folder / 'Shinys' if folder else SHINY) / f'{name}.png')
         if not a and not b:

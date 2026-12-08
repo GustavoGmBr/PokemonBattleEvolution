@@ -5,8 +5,9 @@ Cada folha usa a arte de 96×96 da PokéAPI (frente e costas) sem reduzir: só a
 Layout igual ao das outras folhas (4×4): linhas frente, esquerda, direita e costas; colunas = passos (um balanço).
 As folhas vão para apps/web/public/formas/ e entram no pacote do jogo, então chegam pela atualização normal.
 
-Quando uma folha definitiva ficar pronta, tire o nome de apps/web/src/lib/hd-form-sheets.json, apague o PNG de
-public/formas/ e coloque o arquivo definitivo em recursos/Pokemons e recursos/Shinys.
+Quando uma folha definitiva ficar pronta, mova o nome de apps/web/src/lib/hd-form-sheets.json para
+drawn-form-sheets.json, apague o PNG de public/formas/ e coloque o definitivo em apps/web/public/overworld/
+(Pokemons e Shinys, 4×4: linhas frente, esquerda, direita e costas).
 
 Uso (precisa de Pillow): python3 scripts/gerar-formas.py
 """

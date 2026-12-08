@@ -58,6 +58,9 @@ function circle(g: G, x: number, y: number, r: number, fill: string) {
 /** Desenha uma forma centrada em (x, y). `s` é o "raio" em pixels lógicos e `rot` o ângulo em radianos. */
 export function drawGlyph(g: G, kind: GlyphKind, x: number, y: number, s: number, rot: number, pal: Palette, alpha = 1) {
   if (alpha <= 0.01 || s <= 0.2) return;
+  // Na arena em PixiJS a forma já está pronta em textura.
+  const ready = g as G & { stamps?: boolean; stamp: (...args: unknown[]) => void };
+  if (ready.stamps === true) { ready.stamp(kind, x, y, s, rot, pal, alpha); return; }
   g.save();
   g.globalAlpha *= Math.min(1, alpha);
   g.translate(x, y);

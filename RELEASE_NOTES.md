@@ -1,7 +1,9 @@
-## Pokémon Evolution Battle 0.1.3
+## Pokémon Evolution Battle 0.1.4
 
-Melhorias no combate em tempo real.
+Arena redesenhada e novas sprites de Mega e Gigantamax.
 
-- A IA prioriza ameaças pelo tempo previsto até o impacto e escolhe a esquiva conforme a trajetória dos projéteis.
-- Animações de preparo, projéteis e impactos acompanham o intervalo entre os passos da simulação.
-- As áreas de ataque exibem faixas de alcance e raios de explosão, com intensidade progressiva durante o preparo.
+- A arena passa a ser desenhada em PixiJS, com efeitos próprios para fogo, água e elétrico, partículas, luz dos golpes no chão, câmera com zoom e pausa no impacto.
+- Ultimates ganharam uma cena própria. "Reduzir animações" desliga câmera, tremor, pausa, distorção e clarão.
+- 91 formas de Mega, Gigantamax e primitivas ganharam sprites de overworld, em versão normal e brilhante. 33 formas seguem com sprite provisória.
+
+Créditos: sprite do Mega Meganium por Rafael Sanna. As brilhantes de Mega Meganium, Feraligatr, Absol Z, Darkrai, Garchomp Z, Chimecho e Excadrill são trocas de cores feitas sobre as folhas normais.

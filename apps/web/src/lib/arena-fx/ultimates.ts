@@ -430,7 +430,7 @@ function finale(b: Brush, look: UltimateLook, [x, floor]: Point, q: number) {
 }
 
 /** Por cima dos Pokémon: o preparo, o golpe, o impacto, o nome e o aviso de dash. */
-export function drawUltimateOver(g: CanvasRenderingContext2D, tile: number, arena: Arena, make: Make) {
+export function drawUltimateOver(g: CanvasRenderingContext2D, tile: number, arena: Arena, make: Make, title = true) {
   for (const cast of arena.ultimates) {
     const { look, pal } = lookOfUltimate(cast);
     const b = make(pal);
@@ -461,7 +461,7 @@ export function drawUltimateOver(g: CanvasRenderingContext2D, tile: number, aren
       g.fillStyle = color;
       g.fillText(text, x * tile, y * tile);
     };
-    if (cast.age < ULTIMATE_IMPACT) {
+    if (title && cast.age < ULTIMATE_IMPACT) {
       g.globalAlpha = clamp(cast.age / 0.2) * clamp((ULTIMATE_IMPACT - cast.age) / 0.3);
       write(cast.move.data.displayName.toUpperCase(), g.canvas.width / tile / 2, 2.4, 0.95, pal.light);
       g.globalAlpha = 1;

@@ -13,6 +13,8 @@ import { BLAST_TIME, drawBall, drawBlasts, drawBoard, drawDowned, drawStrikes, h
 import { drawTransform, INTRO_TIME } from '@/lib/arena-intro';
 import { palettes } from '@/lib/battle-fx/glyphs';
 import { assistTarget, schemeOf, walkToward } from '@/lib/battle-controls';
+import { createStage } from '@/lib/arena-pixi/stage';
+import { frameTexture } from '@/lib/arena-pixi/textures';
 import { useSettings } from '@/lib/settings';
 import '@/styles/realtime-arena.css';
 
@@ -134,7 +136,8 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
   schemeRef.current = scheme;
   const assistRef = useRef(false);
   assistRef.current = scheme.assist && settings.aimAssist;
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** onde a tela do PixiJS é colocada */
+  const fieldRef = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
   const queued = useRef<number | null>(null);
@@ -171,8 +174,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
   };
 
   useEffect(() => {
-    const canvas = canvasRef.current!;
-    const context = canvas.getContext('2d')!;
+    const field = fieldRef.current!;
     const scene = setup();
     const { arena, demo } = scene;
     const looks = new Map<Fighter, FoeLook>(arena.foes.map((foe, i) => [foe.body, scene.foes[i]!]));
@@ -183,7 +185,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     if (trainer) trainer.src = scene.intro!.trainerUrl;
     /** segundos já passados da transformação; sem ela, começa pronta */
     let introTime = scene.intro ? 0 : INTRO_TIME;
-    const fx = createArenaFx();
+    const fx = createArenaFx({ ultimateTitle: false });
     let shownMoves = arena.moves;
     setKit(arena.moves.map((move) => move.name));
     setNames(arena.team.map((member) => member.body.name));
@@ -230,13 +232,35 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     let shownUltimate = '';
     setUltimate(null);
 
-    const observer = new ResizeObserver(() => {
-      const ratio = window.devicePixelRatio || 1;
-      canvas.width = Math.round(canvas.clientWidth * ratio);
-      canvas.height = Math.round((canvas.clientWidth * ARENA.height / ARENA.width) * ratio);
-      tile = canvas.width / ARENA.width;
+    const stage = createStage(field, {
+      width: ARENA.width,
+      height: ARENA.height,
+      calm: () => document.documentElement.hasAttribute('data-reduced-motion'),
+      portrait: (fighter, toLeft) => {
+        const image = sheet(fighter.look, shinyOf(fighter));
+        if (!image.complete || !image.naturalWidth) return null;
+        const width = image.naturalWidth / 4;
+        const height = image.naturalHeight / 4;
+        return frameTexture(image, 0, sheetRow(sheetRowsOf(fighter.look), toLeft ? 1 : 2) * height, width, height);
+      },
     });
-    observer.observe(canvas);
+    const { director, layers } = stage;
+    /** camada em que os desenhos abaixo caem agora */
+    let context = layers.ground.context;
+    /** tamanho da tela em pixels */
+    const canvas = { width: 1, height: 1 };
+
+    const measure = () => {
+      const ratio = Math.min(2, window.devicePixelRatio || 1);
+      // A área visível do campo: a largura que cabe sem passar da altura.
+      const wide = Math.min(field.clientWidth, field.clientHeight > 40 ? (field.clientHeight * ARENA.width) / ARENA.height : Infinity);
+      canvas.width = Math.max(1, Math.round(wide * ratio));
+      canvas.height = Math.max(1, Math.round((canvas.width * ARENA.height) / ARENA.width));
+      tile = canvas.width / ARENA.width;
+      stage.resize(canvas.width, canvas.height);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(field);
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -286,11 +310,11 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     const onBlur = () => { held.clear(); aiming.current = null; following = false; };
     // O golpe é desenhado acima dos pés: descontar isso faz ele passar por onde o ponteiro está.
     function onMouseMove(event: PointerEvent) {
-      const box = canvas.getBoundingClientRect();
-      mouse.current = [
-        ((event.clientX - box.left) / box.width) * ARENA.width,
-        ((event.clientY - box.top) / box.height) * ARENA.height + LIFT,
-      ];
+      const box = field.querySelector('canvas')?.getBoundingClientRect();
+      if (!box) return;
+      // A câmera pode estar aproximada: o ponteiro vale no ponto do campo que está sob ele.
+      const [x, y] = director.camera.toWorld(((event.clientX - box.left) / box.width) * ARENA.width, ((event.clientY - box.top) / box.height) * ARENA.height);
+      mouse.current = [x, y + LIFT];
       if (following) goal = ground();
     }
     /** O ponto do chão sob o ponteiro (a mira fica acima dos pés). */
@@ -310,7 +334,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       const slot = use.mouseMoves[event.button];
       if (slot === undefined || aiming.current !== slot) return;
       // Soltar fora do campo cancela.
-      if (event.target === canvas) release.current(slot);
+      if (event.target instanceof HTMLCanvasElement && field.contains(event.target)) release.current(slot);
       else aiming.current = null;
     }
     /** Com o mouse nos controles, o botão direito não abre o menu do navegador. */
@@ -318,9 +342,9 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
       if (schemeRef.current.id !== 'classic' && event.target instanceof Element && event.target.closest('.rt-arena')) event.preventDefault();
     }
     const onMouseLeave = () => { mouse.current = null; };
-    canvas.addEventListener('pointermove', onMouseMove);
-    canvas.addEventListener('pointerleave', onMouseLeave);
-    canvas.addEventListener('mousedown', onButtonDown);
+    field.addEventListener('pointermove', onMouseMove);
+    field.addEventListener('pointerleave', onMouseLeave);
+    field.addEventListener('mousedown', onButtonDown);
     window.addEventListener('mouseup', onButtonUp);
     window.addEventListener('contextmenu', onContextMenu);
     window.addEventListener('keydown', onKeyDown, captureKeys);
@@ -416,6 +440,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
 
       for (const event of arena.events) {
         fx.react(arena, event);
+        director.react(arena, event);
         // Os eventos guardam a posição: serve para achar qual dos inimigos foi.
         const at = (x: number, y: number) => [...arena.foes.map((foe) => foe.body)]
           .sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0]!;
@@ -625,10 +650,9 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     }
 
     function draw(offset: number) {
-      context.imageSmoothingEnabled = false;
       const [shakeX, shakeY] = fx.shake();
-      context.save();
-      context.translate(shakeX * tile, shakeY * tile);
+      stage.begin();
+      context = layers.ground.context;
       if (scene.backdrop) context.drawImage(scene.backdrop, 0, 0, canvas.width, canvas.height);
       else {
         for (let row = 0; row < ARENA.height; row += 1) {
@@ -652,6 +676,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         context.lineWidth = tile * 0.07;
         context.stroke();
       }
+      context = layers.mid.context;
       fx.drawGround(context, tile, arena, offset);
       if (aiming.current !== null && !arena.casting && arena.moves[aiming.current]) drawRange(context, tile, arena, aiming.current);
       const foes = onField();
@@ -662,6 +687,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         context.ellipse(ghost.x * tile, (ghost.y - 0.5) * tile, arena.player.radius * tile, arena.player.radius * tile * 1.2, 0, 0, Math.PI * 2);
         context.fill();
       }
+      context = layers.actors.context;
       const entering = introTime < INTRO_TIME;
       const bodies = entering ? foes.map((foe) => foe.body) : [arena.player, ...foes.map((foe) => foe.body)];
       for (const body of bodies.sort((a, b) => a.y - b.y)) drawFighter(body);
@@ -684,14 +710,15 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
           },
         });
       }
+      context = layers.effects.context;
       fx.drawOver(context, tile, arena, offset);
       drawBlasts(context, tile, blasts);
       drawBall(context, tile, arena);
+      context = layers.hud.context;
       drawCrosshair();
       for (const foe of foes) if (foe.body.hp > 0) drawStatus(foe.body, foe.leader ? 'LÍDER' : '');
       if (!entering) drawStatus(arena.player);
       drawDowned(context, tile, arena);
-      context.restore();
 
       context.font = `700 ${tile * 0.62}px "Manrope Variable", sans-serif`;
       context.textAlign = 'center';
@@ -703,6 +730,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         context.fillStyle = floater.color;
         context.fillText(floater.text, floater.x * tile, y);
       }
+      context = layers.screen.context;
 
       arena.moves.forEach((move, slot) => {
         const total = cooldownFor(move, arena.player.baseSpeed);
@@ -759,6 +787,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
         context.fillText('AUTO', tile * 0.3, tile * 0.8);
       }
       drawBoard(context, tile, canvas.width, canvas.height, arena, scene.title, endHint);
+      stage.end(tile, shakeX, shakeY);
     }
 
     /** Desenha com as posições entre o passo anterior e o atual: o movimento fica liso em qualquer monitor. */
@@ -775,8 +804,12 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     }
 
     function frame(now: number) {
-      advance(clock, (now - last) / 1000, update);
+      const passed = Math.min(0.1, (now - last) / 1000);
+      // Pausa no impacto: a luta para por um instante e os efeitos seguem em câmera lenta.
+      const frozen = director.hold(passed);
+      if (!frozen) advance(clock, (now - last) / 1000, update);
       last = now;
+      if (!pausedRef.current) director.update(frozen ? passed * 0.2 : passed, arena);
       drawBetween(Math.min(1, Math.max(0, clock.pending / STEP)));
       frameId = requestAnimationFrame(frame);
     }
@@ -785,9 +818,10 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
     return () => {
       cancelAnimationFrame(frameId);
       observer.disconnect();
-      canvas.removeEventListener('pointermove', onMouseMove);
-      canvas.removeEventListener('pointerleave', onMouseLeave);
-      canvas.removeEventListener('mousedown', onButtonDown);
+      field.removeEventListener('pointermove', onMouseMove);
+      field.removeEventListener('pointerleave', onMouseLeave);
+      field.removeEventListener('mousedown', onButtonDown);
+      stage.destroy();
       window.removeEventListener('mouseup', onButtonUp);
       window.removeEventListener('contextmenu', onContextMenu);
       window.removeEventListener('keydown', onKeyDown, captureKeys);
@@ -798,7 +832,7 @@ export function ArenaView({ setup, auto, onToggleAuto, balls, onRestart, onStep,
 
   return (
     <div className="rt-stage">
-          <div className="rt-field"><canvas ref={canvasRef} aria-label="Arena" /></div>
+          <div className="rt-field" ref={fieldRef} />
           <div className="rt-team">
             {names.map((name, i) => (
               <button key={`${i}-${name}`} type="button" ref={(element) => { cards.current[i] = element; }}
