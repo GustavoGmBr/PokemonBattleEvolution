@@ -28,9 +28,9 @@ const run = (arena: Arena, seconds: number, input: Input = idle) => { for (let t
 
 test('há um Z-move por tipo e um golpe para cada forma Gigantamax', () => {
   assert.equal(Object.keys(Z_MOVES).length, 18);
-  assert.equal(Object.keys(GMAX_MOVES).length, 34);
+  assert.equal(Object.keys(GMAX_MOVES).length, 35);
   const ids = new Set([...Object.values(Z_MOVES), ...Object.values(GMAX_MOVES)].map((one) => one.id));
-  assert.equal(ids.size, 51);
+  assert.equal(ids.size, 52);
 });
 
 test('a força vem do golpe do mesmo tipo e a recarga é 30 s mais força / 10', () => {

@@ -1,9 +1,8 @@
-## Pokémon Evolution Battle 0.1.4
+## Pokémon Evolution Battle 0.1.5
 
-Arena redesenhada e novas sprites de Mega e Gigantamax.
+Eternatus Eternamax e o fim das sprites provisórias.
 
-- A arena passa a ser desenhada em PixiJS, com efeitos próprios para fogo, água e elétrico, partículas, luz dos golpes no chão, câmera com zoom e pausa no impacto.
-- Ultimates ganharam uma cena própria. "Reduzir animações" desliga câmera, tremor, pausa, distorção e clarão.
-- 91 formas de Mega, Gigantamax e primitivas ganharam sprites de overworld, em versão normal e brilhante. 33 formas seguem com sprite provisória.
+- Eternatus ganhou a forma Eternamax, liberada com a Pedra G-Max, com o golpe Eternabeam como ultimate. Treinadores também podem usá-la a partir do nível 50.
+- As formas que ainda usavam sprite provisória ganharam sprites de overworld, em versão normal e brilhante. Mega Delphox e Mega Absol Z também foram redesenhadas.
 
-Créditos: sprite do Mega Meganium por Rafael Sanna. As brilhantes de Mega Meganium, Feraligatr, Absol Z, Darkrai, Garchomp Z, Chimecho e Excadrill são trocas de cores feitas sobre as folhas normais.
+Créditos das sprites em apps/web/public/overworld/CREDITOS.txt. A maior parte das brilhantes novas é troca de cores feita sobre as folhas normais.

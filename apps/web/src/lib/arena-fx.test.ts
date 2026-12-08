@@ -66,7 +66,7 @@ test('toda animação desenha do preparo ao impacto sem erro nem número inváli
 test('cada Z-move e golpe G-Max tem a própria animação', () => {
   const names = [...Object.values(Z_MOVES), ...Object.values(GMAX_MOVES)].map((one) => one.id);
   assert.deepEqual([...new Set(names)].filter((name) => !ultimateLooks[name]), []);
-  assert.equal(Object.keys(ultimateLooks).length, 51);
+  assert.equal(Object.keys(ultimateLooks).length, 52);
   // Nenhuma é a cópia de outra.
-  assert.equal(new Set(Object.values(ultimateLooks).map((look) => JSON.stringify(look))).size, 51);
+  assert.equal(new Set(Object.values(ultimateLooks).map((look) => JSON.stringify(look))).size, 52);
 });

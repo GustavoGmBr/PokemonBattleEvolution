@@ -36,7 +36,7 @@ export function takeForm(arena: Arena, name: string) {
     types: setup.types, stats: setup.stats, baseSpeed: setup.baseSpeed, radius: setup.radius, look: setup.look ?? body.look,
     name: setup.name ?? body.name, maxHp: Math.round(setup.stats.hp * HP_SCALE * (setup.bulk ?? 1)),
   });
-  note(arena, body, form.kind === 'gmax' ? `${old} Gigantamax!` : form.kind === 'primal' ? `${old} Primal!` : `${old} Mega Evoluiu!`, 'good');
+  note(arena, body, form.kind === 'gmax' ? `${old} ${form.name === 'eternatus-gmax' ? 'Eternamax' : 'Gigantamax'}!` : form.kind === 'primal' ? `${old} Primal!` : `${old} Mega Evoluiu!`, 'good');
 }
 
 /** Volta à forma normal; a transformação continua gasta. */

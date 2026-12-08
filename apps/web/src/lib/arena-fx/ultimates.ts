@@ -71,6 +71,7 @@ export const ultimateLooks: Record<string, UltimateLook> = {
   'g-max-smite': u('bolts', 'pillar', 'star', 'spark', 7, 0.5),
   'g-max-snooze': u('giant', 'implode', 'crescent', 'bubble', 16, 1.4),
   'g-max-finale': u('orbit', 'bloom', 'heart', 'star', 22, 0.42, cream),
+  'g-max-eternabeam': u('beam', 'implode', 'orb', 'wisp', 22, 0.55, palettes.poison),
   'g-max-steelsurge': u('eruption', 'shatter', 'spike', 'gear', 18, 0.55),
   'g-max-depletion': u('beam', 'implode', 'shard', 'ring', 20, 0.4),
   'g-max-one-blow': u('giant', 'shatter', 'fist', 'crescent', 10, 1.9),

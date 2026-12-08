@@ -37,7 +37,7 @@ export function transform(c: Combatant, name: string, normal: { types: TypeName[
   c.form = form.name;
   c.types = [...form.types];
   applyStats(c, formStats(c, form.baseStats, form.kind));
-  return form.kind === 'gmax' ? `${old} assumiu a forma Gigantamax!` : form.kind === 'primal' ? `${old} despertou a forma Primal!` : `${old} Mega Evoluiu!`;
+  return form.kind === 'gmax' ? `${old} assumiu a forma ${form.name === 'eternatus-gmax' ? 'Eternamax' : 'Gigantamax'}!` : form.kind === 'primal' ? `${old} despertou a forma Primal!` : `${old} Mega Evoluiu!`;
 }
 
 export const activeForm = (c: Combatant): BattleForm | undefined => (c.normal ? c.forms?.find((entry) => entry.name === c.form) : undefined);

@@ -8,7 +8,7 @@ const forms: Record<string, { name: string }[]> = read('../../../../packages/dat
 
 test('toda forma do catálogo tem uma folha de overworld mapeada', () => {
   const names = Object.values(forms).flat().map(({ name }) => name);
-  assert.equal(names.length, 136);
+  assert.equal(names.length, 137);
   assert.deepEqual(names.filter((name) => !sprites[name]), []);
   assert.deepEqual(Object.keys(sprites).filter((name) => !names.includes(name)), []);
 });
@@ -23,8 +23,8 @@ test('as folhas das formas existem no pacote, em versão normal e brilhante', ()
   const hd: string[] = read('./hd-form-sheets.json');
   const files = new Set(Object.values(sprites));
   const drawn: string[] = read('./drawn-form-sheets.json');
-  assert.equal(hd.length, 33);
-  assert.equal(drawn.length, 91);
+  assert.equal(hd.length, 0);
+  assert.equal(drawn.length, 126);
   assert.deepEqual(drawn.filter((name) => hd.includes(name)), []);
   for (const [root, names] of [['formas', hd], ['overworld', drawn]] as const) {
     for (const name of names) {

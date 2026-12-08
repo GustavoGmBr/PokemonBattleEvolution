@@ -80,6 +80,8 @@ export const GMAX_MOVES: Readonly<Record<string, UltimateDef>> = Object.fromEntr
   g('duraludon', 'depletion', 'Depletion', 'dragon', down('special-attack')),
   g('urshifu-single-strike', 'one-blow', 'One Blow', 'dark', undefined, true),
   g('urshifu-rapid-strike', 'rapid-flow', 'Rapid Flow', 'water', undefined, true),
+  // Eternamax não tem golpe G-Max nos jogos: usa o golpe assinatura do Eternatus.
+  ['eternatus-gmax', { id: 'g-max-eternabeam', label: 'Eternabeam', type: 'dragon' }],
 ]);
 
 /** A mesma tabela dos jogos: o Z-move vem da força do golpe em que se baseia. */
